@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * more wild files than the retail game, so UPR's own tables can't be used).
  *
  * Everything is found by structure, not by retail offsets, and every write is checked against the bytes it expects.
- * Not touched: the Pokédex area data (the hack's extra wild files have no known area), roaming Pokémon, and the retail
- * code patches UPR makes for starters (the "Purrloin" intro script, static music).
+ * Battles (0x174, 0x297), gifts (0x10C, 0x10E), eggs (0x10F), fossils and Hidden Grottoes. Black 2 has no
+ * roaming table: Latios and Latias are script battles.
  */
 final class BoundlessEncounters {
 
@@ -48,7 +48,8 @@ final class BoundlessEncounters {
     /** Trade → story text bank where the trader talks about the Pokémon (trades 24–30). */
     private static final int[][] TRADE_TALK = {{24, 529}, {26, 555}, {27, 193}, {28, 594}, {29, 628}, {30, 628}};
 
-    private static final int BATTLE = 0, GIFT = 1, EGG = 2, MENU = 3, BALL = 4, GROTTO = 5;
+    private static final int BATTLE = 0, GIFT = 1, EGG = 2, MENU = 3, BALL = 4, GROTTO = 5, EGG_MENU = 6;
+    private static final int FUSION_BATTLE = 0x97; // low byte of 0x297: species, level, forme, result variable
 
     private final BoundlessRomHandler h;
     private Map<Integer, String> wildNames;
@@ -425,8 +426,8 @@ final class BoundlessEncounters {
             byte[] b = files.get(f);
             List<Spot> menu = new ArrayList<Spot>();
             for (Spot s : scriptSpots(f, b, f == starterFile, menu)) {
-                List<Spot> g = bySpecies.get(s.raw);
-                if (g == null) bySpecies.put(s.raw, g = new ArrayList<Spot>());
+                List<Spot> g = bySpecies.get(groupKey(s));
+                if (g == null) bySpecies.put(groupKey(s), g = new ArrayList<Spot>());
                 g.add(s);
             }
             for (Spot s : menu) out.add(new ArrayList<Spot>(Collections.singletonList(s)));
@@ -461,11 +462,31 @@ final class BoundlessEncounters {
         return out;
     }
 
-    /** The Pokémon a script file fights (0x174) or gives (0x10C, 0x10E; eggs 0x10F; a chosen one by variable), literal only. */
+    /**
+     * Places of one encounter: by species, except that a battle with a form of its own (Kyurem-Black, Giratina-Origin,
+     * the Galarian birds…, command 0x297) is not the same encounter as the plain Pokémon (UPR keeps Kyurem, Kyurem-Black
+     * and Kyurem-White apart too).
+     */
+    private static int groupKey(Spot s) {
+        return s.kind == BATTLE && s.opcode == FUSION_BATTLE ? s.raw | s.origForme << 16 : s.raw;
+    }
+
+    /**
+     * The Pokémon a script file fights (0x174; 0x297 with a form) or gives (0x10C, 0x10E; eggs 0x10F; a chosen one by
+     * variable, eggs included), literal only.
+     */
     private List<Spot> scriptSpots(int f, byte[] b, boolean starters, List<Spot> menu) {
         List<Spot> out = new ArrayList<Spot>();
-        List<int[]> varGives = new ArrayList<int[]>(); // {command, variable, level offset}
+        List<int[]> varGives = new ArrayList<int[]>(); // {command, variable, level offset (-1: egg), egg}
         for (int i = 0; i + 10 <= b.length; i++) {
+            if ((b[i] & 0xFF) == FUSION_BATTLE && b[i + 1] == 2) {
+                // 97 02 <species> <level> <forme> <result variable>, as of Kyurem-Black/White and the hack's legends
+                int sp = w(b, i + 2), lv = w(b, i + 4), forme = w(b, i + 6), result = w(b, i + 8);
+                if (ok(sp) && lv >= 2 && lv <= 100 && forme < 32 && result >= 0x8000 && result < 0x8100) {
+                    out.add(new Spot(BATTLE, f, i, i + 2, i + 4, -1, i + 6, FUSION_BATTLE, b));
+                }
+                continue;
+            }
             if (b[i + 1] != 1) continue;
             int op = b[i] & 0xFF;
             if (op == 0x74) {
@@ -479,13 +500,15 @@ final class BoundlessEncounters {
             } else if ((op == 0x0C || op == 0x0E || op == 0x0F) && b[i + 3] == (byte) 0x80) {
                 int sp = w(b, i + 4);
                 if (op == 0x0F) {
-                    if (ok(sp) && w(b, i + 6) == 0) out.add(new Spot(EGG, f, i, i + 4, -1, -1, -1, op, b));
+                    if (w(b, i + 6) != 0) continue;
+                    if (ok(sp)) out.add(new Spot(EGG, f, i, i + 4, -1, -1, -1, op, b));
+                    else if (sp >= 0x8000 && sp < 0x8100) varGives.add(new int[] {i, sp, -1, 1});
                     continue;
                 }
                 int forme = w(b, i + 6), lv = w(b, i + 8);
                 if (lv < 1 || lv > 100) continue;
                 if (ok(sp) && forme < 32) out.add(new Spot(GIFT, f, i, i + 4, i + 8, -1, i + 6, op, b));
-                else if (op == 0x0C && sp >= 0x8000 && sp < 0x8100) varGives.add(new int[] {i, sp, i + 8});
+                else if (op == 0x0C && sp >= 0x8000 && sp < 0x8100) varGives.add(new int[] {i, sp, i + 8, 0});
             }
         }
         if (starters) return out; // (the starters' own gift is not one to change by variable)
@@ -501,7 +524,7 @@ final class BoundlessEncounters {
                     int sp = w(b, i + 4);
                     if (sp == 0) continue;
                     if (!ok(sp)) all = false;
-                    else sets.add(new Spot(MENU, f, i, i + 4, g[2], -1, -1, 0x28, b));
+                    else sets.add(new Spot(g[3] != 0 ? EGG_MENU : MENU, f, i, i + 4, g[2], -1, -1, 0x28, b));
                 }
             }
             if (all && sets.size() >= 2) menu.addAll(sets);
@@ -525,7 +548,7 @@ final class BoundlessEncounters {
         se.forme = s.origForme;
         se.level = s.origLevel;
         se.maxLevel = s.kind == GROTTO ? s.origMax : 0;
-        se.isEgg = s.kind == EGG;
+        se.isEgg = s.kind == EGG || s.kind == EGG_MENU;
         return se;
     }
 
@@ -538,7 +561,12 @@ final class BoundlessEncounters {
             if (se == null || se.pkmn == null || !ok(rawOf(se.pkmn)) || se.linkedEncounters.size() != g.get(i).size() - 1) return false;
         }
         List<byte[]> scripts = h.narc(SCRIPTS).files, hollows = h.narc(GROTTOES).files;
-        Map<Integer, Map<Integer, Integer>> cries = new HashMap<Integer, Map<Integer, Integer>>(); // file → old → new
+        // "play cry" commands to follow a replaced Pokémon: per script file, and in every file for a legend that is
+        // fought (UPR changes the cries of Reshiram, Kyurem… in the story scripts too); species | forme << 16 → same
+        Map<Integer, Map<Integer, Integer>> cries = new HashMap<Integer, Map<Integer, Integer>>();
+        Map<Integer, Integer> legends = new HashMap<Integer, Integer>();
+        java.util.Set<Integer> plain = new java.util.HashSet<Integer>(); // species that have an encounter of their base form
+        for (List<Spot> group : g) for (Spot s : group) if (s.origForme == 0) plain.add(s.raw);
         for (int i = 0; i < g.size(); i++) {
             StaticEncounter se = list.get(i);
             int raw = rawOf(se.pkmn);
@@ -548,14 +576,21 @@ final class BoundlessEncounters {
                 byte[] d = s.kind == GROTTO ? hollows.get(s.file) : scripts.get(s.file);
                 // Linked gifts can be different forms of the same species (e.g. Pikachu caps).
                 int forme = raw == s.raw ? s.origForme : x.forme;
-                if (write(s, d, raw, forme, x.level, x.maxLevel) && s.kind != GROTTO && s.kind != MENU && raw != s.raw) {
-                    Map<Integer, Integer> m = cries.get(s.file);
-                    if (m == null) cries.put(s.file, m = new HashMap<Integer, Integer>());
-                    m.put(s.raw, raw);
+                if (write(s, d, raw, forme, x.level, x.maxLevel) && s.kind != GROTTO && s.kind != MENU && s.kind != EGG_MENU
+                        && raw != s.raw) {
+                    Map<Integer, Integer> m = cries.computeIfAbsent(s.file, f -> new HashMap<>());
+                    cry(m, s, raw, clamp(forme, 0, 31), plain);
+                    Pokemon was = h.species(s.raw);
+                    if (s.kind == BATTLE && was != null && was.isLegendary()) cry(legends, s, raw, clamp(forme, 0, 31), plain);
                 }
             }
         }
-        for (Map.Entry<Integer, Map<Integer, Integer>> e : cries.entrySet()) replaceCries(scripts.get(e.getKey()), e.getValue());
+        if (!cries.isEmpty() || !legends.isEmpty()) {
+            for (int f = 0; f < scripts.size(); f++) {
+                Map<Integer, Integer> own = cries.get(f);
+                if (own != null || !legends.isEmpty()) replaceCries(scripts.get(f), own, legends);
+            }
+        }
         h.dirty(SCRIPTS);
         mirrorGrottoes(hollows);
         h.dirty(GROTTOES);
@@ -588,12 +623,30 @@ final class BoundlessEncounters {
         return raw != s.raw;
     }
 
-    /** The "play cry" command (ab 00 <species> 00 00) of every Pokémon that was replaced in this script. */
-    private static void replaceCries(byte[] d, Map<Integer, Integer> map) {
+    /**
+     * The cry a replaced Pokémon's spot is followed by. The cry of its own form is replaced with the new Pokémon and its
+     * form; a form-less cry (ab 00 <species> 00 00) of an encounter whose form the cry doesn't name too, unless another
+     * encounter owns the plain Pokémon.
+     */
+    private static void cry(Map<Integer, Integer> m, Spot s, int raw, int forme, java.util.Set<Integer> plain) {
+        m.put(s.raw | s.origForme << 16, raw | forme << 16);
+        if (s.origForme != 0 && !plain.contains(s.raw)) {
+            Integer none = s.raw;
+            if (!m.containsKey(none)) m.put(none, raw);
+        }
+    }
+
+    /** The "play cry" command (ab 00 <species> <forme>) of every Pokémon that was replaced in this script. */
+    private static void replaceCries(byte[] d, Map<Integer, Integer> own, Map<Integer, Integer> legends) {
         for (int i = 0; i + 6 <= d.length; i++) {
-            if ((d[i] & 0xFF) == 0xAB && d[i + 1] == 0 && d[i + 4] == 0 && d[i + 5] == 0) {
-                Integer to = map.get(w(d, i + 2));
-                if (to != null) pw(d, i + 2, to);
+            if ((d[i] & 0xFF) == 0xAB && d[i + 1] == 0) {
+                int key = w(d, i + 2) | w(d, i + 4) << 16;
+                Integer to = own == null ? null : own.get(key);
+                if (to == null) to = legends.get(key);
+                if (to != null) {
+                    pw(d, i + 2, to);
+                    pw(d, i + 4, to >>> 16);
+                }
             }
         }
     }

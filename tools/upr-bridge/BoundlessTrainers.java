@@ -252,10 +252,10 @@ final class BoundlessTrainers {
         // all prefixes first: nothing is changed in a game they aren't found in
         byte[] field = h.overlay(FIELD_OVERLAY);
         byte[] arm9 = h.program();
-        int boxes = find(field, "0004000C03D10320");
-        int limit = find(field, "0224E3E7012817D1");
-        int pointer = find(field, "0A9906980904090C");
-        int choice = find(arm9, "6088A8420AD1A088");
+        int boxes = BoundlessTweaks.unique(field, "0004000C03D10320");
+        int limit = BoundlessTweaks.unique(field, "0224E3E7012817D1");
+        int pointer = BoundlessTweaks.unique(field, "0A9906980904090C");
+        int choice = BoundlessTweaks.unique(arm9, "6088A8420AD1A088");
         if (boxes <= 0 || limit <= 0 || pointer <= 0 || choice <= 0) {
             throw new RandomizationException("Double Battle Mode not supported for this game");
         }
@@ -291,17 +291,5 @@ final class BoundlessTrainers {
         // only the spotting trainer's text box is checked, not every trainer's
         arm9[choice + 8 - 4] = 2;
         h.programChanged();
-    }
-
-    private static int find(byte[] data, String hex) {
-        int n = hex.length() / 2;
-        byte[] want = new byte[n];
-        for (int i = 0; i < n; i++) want[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
-        outer:
-        for (int i = 0; i + n <= data.length; i++) {
-            for (int j = 0; j < n; j++) if (data[i + j] != want[j]) continue outer;
-            return i;
-        }
-        return -1;
     }
 }

@@ -49,7 +49,7 @@ public class NDSY9Entry {
     public byte[] data;
     public long originalCRC;
     private boolean decompressed_data = false;
-    private boolean untouchedPaddedOverlay;
+    private boolean untouchedOverlay;
 
     public NDSY9Entry(NDSRom parent) {
         this.parent = parent;
@@ -64,6 +64,9 @@ public class NDSY9Entry {
             rom.seek(this.offset);
             rom.readFully(buf);
             originalCRC = FileFunctions.getCRC32(buf);
+            // Capability detection inspects several overlays. Keep the hack's original compressed bytes
+            // unless a writer explicitly overrides them, without changing retail builds' checksums.
+            untouchedOverlay = "IMWE".equals(parent.getCode());
             // Compression?
             if (compress_flag != 0 && this.original_size == this.compressed_size && this.compressed_size != 0) {
                 // Boundless pads some BLZ footers beyond UPR's 11-byte limit. Remove just the padding,
@@ -79,7 +82,7 @@ public class NDSY9Entry {
                     footer.putInt(end - padding, (8 << 24) | (encoded - padding));
                     footer.putInt(end - padding + 4, extra + padding);
                     buf = Arrays.copyOf(buf, buf.length - padding);
-                    untouchedPaddedOverlay = true;
+                    untouchedOverlay = true;
                 }
                 buf = new BLZCoder(null).BLZ_DecodePub(buf, "overlay " + overlay_id);
                 decompressed_data = true;
@@ -119,7 +122,7 @@ public class NDSY9Entry {
             // temp extract
             getContents();
         }
-        untouchedPaddedOverlay = false;
+        untouchedOverlay = false;
         size = data.length;
         if (status == Extracted.TO_FILE) {
             String tmpDir = parent.getTmpFolder();
@@ -141,7 +144,7 @@ public class NDSY9Entry {
 
     // returns null if no override
     public byte[] getOverrideContents() throws IOException {
-        if (status == Extracted.NOT || untouchedPaddedOverlay) {
+        if (status == Extracted.NOT || untouchedOverlay) {
             return null;
         }
         byte[] buf = getContents();

@@ -24,6 +24,7 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
     private BoundlessEncounters encounters;
     private BoundlessTrainers trainers;
     private BoundlessMoves moveData;
+    private BoundlessTweaks tweaks;
 
     BoundlessRomHandler(Random random) { super(random); }
     static boolean matches(String file) { return "IMWE".equals(getROMCodeFromFile(file)); }
@@ -83,6 +84,8 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
             bind("regularShopItems", Gen5Constants.regularShopItems);
             bind("opShopItems", Gen5Constants.opShopItems);
             dex = new BoundlessDex(this);
+            // Gen 5's held-item picker reads this field directly, not isEffectivenessUpdated().
+            bind("effectivenessUpdated", true);
             bind("pokes", dex.all.toArray(new Pokemon[0]));
             bind("pokemonListInclFormes", dex.all);
             bind("pokemonList", dex.all.subList(0, BoundlessDex.COUNT + 1));
@@ -90,6 +93,7 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
             bind("moves", moveData.moves());
             encounters = new BoundlessEncounters(this);
             trainers = new BoundlessTrainers(this);
+            tweaks = new BoundlessTweaks(this);
         } catch (IOException e) { throw new RandomizerIOException(e); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException("Incompatible UPR Gen 5 handler", e); }
     }
@@ -107,6 +111,7 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
     }
 
     @Override protected void savingROM() {
+        tweaks.extraEvolution();
         dex.save();
         moveData.saveMoves();
         try {
@@ -125,6 +130,31 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
         return banned;
     }
     @Override public List<Pokemon> getBannedFormesForTrainerPokemon() { return new ArrayList<>(dex.irregular); }
+    // UPR adds a null gem for damaging Fairy moves, or tries to addAll a missing list of type boosters.
+    // Keep its weighting for the other moves and for weaknesses. IMWE has a Pixie Plate but no Fairy Gem.
+    private static final int PIXIE_PLATE = 798;
+    @Override public List<Integer> getSensibleHeldItemsFor(TrainerPokemon tp, boolean consumableOnly, List<Move> moves, int[] ids) {
+        int[] retail = ids;
+        for (int i = 0; i < ids.length; i++) {
+            Move move = moves.get(ids[i]);
+            if (move == null || move.type != Type.FAIRY || move.category == MoveCategory.STATUS) continue;
+            if (retail == ids) retail = ids.clone();
+            retail[i] = 0;
+        }
+        List<Integer> items = super.getSensibleHeldItemsFor(tp, consumableOnly, moves, retail);
+        if (retail == ids) return items;
+        for (int i = 0; i < ids.length; i++) {
+            if (retail[i] == ids[i]) continue;
+            boolean physical = moves.get(ids[i]).category == MoveCategory.PHYSICAL;
+            items.add(physical ? Items.liechiBerry : Items.petayaBerry);
+            if (!consumableOnly) {
+                items.add(PIXIE_PLATE);
+                items.add(physical ? Items.choiceBand : Items.choiceSpecs);
+                items.add(physical ? Items.muscleBand : Items.wiseGlasses);
+            }
+        }
+        return items;
+    }
     @Override public int highestAbilityIndex() { return dex.maxAbility(); }
     @Override public List<Integer> getUselessAbilities() {
         List<Integer> banned = super.getUselessAbilities();
@@ -143,8 +173,10 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
         });
         dirty(path);
     }
-    @Override public int miscTweaksAvailable() {
-        return MiscTweak.BAN_LUCKY_EGG.getValue() | MiscTweak.BAN_BIG_MANIAC_ITEMS.getValue();
+    @Override public int miscTweaksAvailable() { return tweaks.available; }
+    @Override public void applyMiscTweak(MiscTweak tweak) {
+        if (tweak == MiscTweak.BAN_LUCKY_EGG || tweak == MiscTweak.BAN_BIG_MANIAC_ITEMS) super.applyMiscTweak(tweak);
+        else tweaks.apply(tweak, random);
     }
     @Override public boolean hasStaticMusicFix() { return false; }
     @Override public void makeEvolutionsEasier(Settings settings) {
@@ -207,7 +239,10 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
         return true;
     }
     @Override public List<EncounterSet> getEncounters(boolean seasons) { return encounters.getEncounters(seasons); }
-    @Override public void setEncounters(boolean seasons, List<EncounterSet> sets) { encounters.setEncounters(seasons, sets); }
+    @Override public void setEncounters(boolean seasons, List<EncounterSet> sets) {
+        encounters.setEncounters(seasons, sets);
+        BoundlessAreas.update(this);
+    }
     @Override public List<StaticEncounter> getStaticPokemon() { return encounters.getStaticPokemon(); }
     @Override public boolean setStaticPokemon(List<StaticEncounter> list) { return encounters.setStaticPokemon(list); }
     @Override public List<IngameTrade> getIngameTrades() { return encounters.getIngameTrades(); }

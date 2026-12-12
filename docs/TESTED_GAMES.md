@@ -127,7 +127,7 @@ before 3.0.3 souldew took it for an unknown Gen 4 game and read nothing. It now 
 | Catches | filed by the met location | ✅ Skwovet L2, Patrat L3 and Paldean Wooper L3 → "Route 19" (Poké Balls thrown in the game; it gives ten before Route 19) |
 | Level caps | the hack's own, from its documentation (15 before Cheren … 58 before Marlon, 74 for the Champion), checked against its leaders' aces in the ROM | ✅ 15 with no badge. ❓ the caps after a badge (badges past 0 weren't reached) |
 | PC | boxes 1–24 as catches only (`box`): boxes 25–40 live in the hack's own save part, so a Pokémon missing from 1–24 isn't reported as gone | ❓ not reached (two Pokémon in the team) |
-| Randomizer | All six presets. No original Black 2 code tweaks, no Pokédex area updates. Static randomization leaves roamers, Kyurem forms and ambiguous scripted gifts alone. | ROM checks in `test/boundless-rando.test.mjs`; new-game intro with Chaos |
+| Randomizer | All six presets and nine Black 2 tweaks. Static encounters include Kyurem’s fusions, their cries and the extra egg choices. The Pokédex map follows wild encounters where the game has a map area; the 84 extra encounter tables are still listed in the run, not on that map. | ROM checks in `test/boundless-rando.test.mjs`; new-game intro with Chaos |
 | Off | cheats, gifts and the Poké Ball count (renumbered items), link trades and battles, Play together, raids | |
 
 Not checked yet (the profile's `unchecked`): the PC boxes, places in Johto, Mega Evolution in battle, a faint, badges

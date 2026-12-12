@@ -208,7 +208,7 @@ H = [
   descriptionEn="A Black 2 hack with all 1,025 Pokémon, Mega Evolution, regional forms and Johto as a second region.",
   descriptionDe="Ein Schwarz-2-Hack mit allen 1.025 Pokémon, Mega-Entwicklung, regionalen Formen und Johto als zweiter Region.",
   features=["All 1,025 Pokémon","Mega Evolution","Regional forms","Johto as a second region"], difficulty="hard", nuzlockeFriendly=True,
-  uprCompatible="yes", uprNote="Boundless Black 2 v1.0.8 (IMWE): all six presets use the hack's 1,025 Pokémon. Code patches for the original Black 2 are not applied.",
+  uprCompatible="yes", uprNote="Boundless Black 2 v1.0.8 (IMWE): all six presets and nine Black 2 tweaks, with the hack's 1,025 Pokémon.",
   color="#3A3550", live="partial", liveNote="bb2",
   uncertainFields=["latestVersion","difficulty","nuzlockeFriendly","features"], notes="Released 28 November 2026 on the author’s GitHub: an xdelta patch for Black 2 (USA, Europe) in the download/ folder of its repository (not a release), whose result has the game code IMWE instead of IREO – recognised by that code (romCode; shared/hackprofiles.mjs), every version. Checked with the real v1.0.8 ROM from a new game to Route 19 – docs/TESTED_GAMES.md › Boundless Black 2 says what was checked and what wasn't yet.",
   romCode="IMWE"),
