@@ -12,6 +12,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hackProfile, baseCodeOf, hackOff, HACK_PROFILES } from '../shared/hackprofiles.mjs';
 import { identifyRom, matchHackHeader, matchCatalog, dsGeneration } from '../shared/romid.mjs';
 import { findEntry, readLiveParty, LiveTables, FAKEMON } from '../shared/live/parse.mjs';
@@ -31,7 +32,7 @@ import { gen5Messages } from '../shared/live/romloc.mjs';
 import { ndsRom, narc, gen5Text } from './fixtures/nds.mjs';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../shared/data/${f}`, import.meta.url), 'utf8'));
-const SHARED = new URL('../shared/', import.meta.url).pathname;
+const SHARED = fileURLToPath(new URL('../shared/', import.meta.url));
 const catalog = json('catalog.json');
 const TABLE = json('addresses.json');
 const api = json('pokeapi.json');
@@ -124,7 +125,6 @@ test('Boundless Black 2: one profile, checked with the real game, built on Black
   // what the real game hasn't shown yet stays named (docs/TESTED_GAMES.md › "Boundless Black 2")
   for (const k of ['boxes', 'johto', 'mega', 'faint', 'badges']) assert.ok(p.unchecked.includes(k), k);
   assert.ok(Object.isFrozen(p.unchecked));
-  assert.equal(p.randomizer, 'unsupported');
   assert.equal(hackProfile({ hackId: 'boundless-black-2' }), p);
   assert.equal(hackProfile({ platform: 'nds', code: 'IMWE' }), p, 'a live bridge’s HELLO names the platform');
   assert.equal(hackProfile({ system: 'gba', code: 'IMWE' }), null, 'another system: no');
@@ -140,7 +140,7 @@ test('Boundless Black 2: one profile, checked with the real game, built on Black
     assert.equal(h.baseGameId, x.baseGameId);
     assert.equal(h.system, x.system);
     assert.equal(h.romCode, x.code, 'the catalog names the same code');
-    assert.equal(h.uprCompatible, 'no', 'the New-run wizard says it can’t be randomized');
+    assert.equal(h.uprCompatible, 'yes', 'the New-run wizard offers randomization');
     assert.ok(catalog.games.find((g) => g.id === x.baseGameId)?.crc32?.includes(h.baseCrc32), 'the patch’s base ROM is a Black 2 dump');
   }
 });
@@ -289,6 +289,16 @@ test('real ROM: Boundless Black 2 – recognised, its 1,025 Pokémon, items and 
     assert.equal(aces.Iris, r.caps.final.cap, 'the champion');
     assert.equal(romFeatures(r, TABLE).caps, 'yes', 'the caps are shown – its badges are read like Black 2’s');
   }
+});
+
+test('Boundless Black 2: its National Dex order resolves abbreviated names and excludes props', () => {
+  const order = Buffer.alloc(2050);
+  for (let i = 1; i <= 1025; i++) order.writeUInt16LE(i <= 649 ? i : 1735 - i, (i - 1) * 2);
+  const rom = () => ndsRom({ code: 'IMWE', files: { 'a/0/9/7': narc([[], [], [], order]) } });
+  const { map } = gen5Species(rom());
+  assert.deepEqual([map[649], map[650], map[709], map[710], map[1085]], [649, 0, 0, 1025, 650]);
+  order.writeUInt16LE(710, 650 * 2);
+  assert.equal(gen5Species(rom()), null, 'two national numbers for one species');
 });
 
 test('Boundless Black 2: its own level caps (the hack\'s, built into the game) – not read from its trainers', () => {

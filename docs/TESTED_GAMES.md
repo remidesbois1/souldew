@@ -118,7 +118,7 @@ before 3.0.3 souldew took it for an unknown Gen 4 game and read nothing. It now 
 | Recognition | the code `IMWE` → the catalog hack `boundless-black-2`, its game Black 2, Gen 5 – whatever the file is called | ✅ library and matrix: `black2_us~IMWE`, Boundless Black 2 |
 | ROM data | species, items, places and types from the ROM | ✅ all 1,025 Pokémon named (1,086 slots), 1,179 items, 326 place names, types of 1,058 Pokémon with Fairy and the chart (`SOULDEW_TEST_ROMS`) |
 | Team | Black 2's memory layout, found through the party search | ✅ Tepig L5 21/21 the moment it is chosen, its moves, met in Aspertia City → "Starter"; HP live in battle |
-| Species | 1–649 by number; past 649 by the names in the ROM's species text, never by number | ✅ wild Skwovet (#819), Pawmi (#921) and Fletchling (#661), Skwovet, Pawmi and Fletchling caught |
+| Species | National Dex order from the ROM, with names as a fallback | ✅ wild Skwovet (#819), Pawmi (#921) and Fletchling (#661), Skwovet, Pawmi and Fletchling caught |
 | Forms | the form number at +0x40, its types from the ROM's form entries | ✅ Galarian Zigzagoon and Paldean Wooper read as form 1 (Wooper caught, Poison/Ground from the ROM). Shown with the species' name and picture – souldew has no regional-form names or sprites for a Gen 5 game |
 | Items | held items by the names in the ROM's item text (1,179) | ✅ a Poké Ball given to Tepig in the game → "Poké Ball". ❓ an item the hack numbers differently from Black 2 |
 | Abilities | +0x15, the high byte at +0x43 when "B2A" + 1 stands at +0x44; shown up to 298 | ✅ Blaze (Tepig), Cheek Pouch (Skwovet), Water Absorb (Paldean Wooper). ❓ one past 255 |
@@ -127,7 +127,8 @@ before 3.0.3 souldew took it for an unknown Gen 4 game and read nothing. It now 
 | Catches | filed by the met location | ✅ Skwovet L2, Patrat L3 and Paldean Wooper L3 → "Route 19" (Poké Balls thrown in the game; it gives ten before Route 19) |
 | Level caps | the hack's own, from its documentation (15 before Cheren … 58 before Marlon, 74 for the Champion), checked against its leaders' aces in the ROM | ✅ 15 with no badge. ❓ the caps after a badge (badges past 0 weren't reached) |
 | PC | boxes 1–24 as catches only (`box`): boxes 25–40 live in the hack's own save part, so a Pokémon missing from 1–24 isn't reported as gone | ❓ not reached (two Pokémon in the team) |
-| Off | cheats, gifts and the Poké Ball count (renumbered items), link trades and battles, Play together, raids; souldew's randomizer | ✅ the New-run assistant: "Pokémon Boundless Black 2 can't be randomized – souldew's randomizer only knows the original games' data. You can still play the Nuzlocke without it." (and "… play a regular SoulLink.") |
+| Randomizer | All six presets. No original Black 2 code tweaks, no Pokédex area updates. Static randomization leaves roamers, Kyurem forms and ambiguous scripted gifts alone. | ROM checks in `test/boundless-rando.test.mjs`; new-game intro with Chaos |
+| Off | cheats, gifts and the Poké Ball count (renumbered items), link trades and battles, Play together, raids | |
 
 Not checked yet (the profile's `unchecked`): the PC boxes, places in Johto, Mega Evolution in battle, a faint, badges
 past 0, an item numbered differently from Black 2 and an ability past 255.
@@ -142,7 +143,7 @@ starts from a save standing in tall grass (`--plan` with `--saves`): checked wit
 place, a wild Skwovet, then run (a tap on RUN).
 
 ```sh
-SOULDEW_TEST_ROMS=<folder with the patched .nds> node --test test/boundless.test.mjs
+SOULDEW_TEST_ROMS=<folder with the patched .nds> node --test test/boundless.test.mjs test/boundless-rando.test.mjs
 node scripts/rom-matrix.mjs <that folder> --live --only "Boundless"
 node scripts/rom-matrix.mjs <that folder> --live --only "Boundless" --plan scripts/rom-matrix/plans/boundless-black-2-save.json --saves <folder with boundless-black-2.sav>
 ```

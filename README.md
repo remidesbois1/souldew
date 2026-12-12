@@ -108,6 +108,10 @@ Emulator, tracker, rules, randomizer and sync live in the same place – and the
 
 Playing alone? Nuzlocke › **New Nuzlocke** asks only for your name, the game, the randomizer and the rules.
 
+**Boundless Black 2 v1.0.8** supports the six randomizer presets with its own 1,025 Pokémon. Tweaks that patch
+the original Black 2 program or intro script aren't offered. The in-game Pokédex map still shows the original
+areas; use the run's encounter list instead. For a SoulLink, start from identical copies of the hack.
+
 <img src="docs/media/poster-nuzlocke.webp" alt="Solo Nuzlocke board with team, level cap and counters." width="100%">
 
 - **Rules:** presets "Classic" (first encounter per area, fainted means dead, blackout ends the run, dupes and shiny clause) and "Hardcore" (plus strict level caps, no items in battle, "Set" battle style), or every rule on its own: blackout, deathless, dupes (species / evolution line), gifts & eggs and static encounters (count as the area / free extra / not allowed), type rule, nicknames, Pokémon Center visits per badge – and lives (a number of lives, every death costs one; in a SoulLink too, shared or per player). "Nothing counts before your first Poké Balls" (on for new runs, Nuzlocke and SoulLink): until souldew sees Poké Balls in a player's bag – or their first catch – their knock-outs, blackouts and fled Pokémon don't count.

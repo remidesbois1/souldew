@@ -20,7 +20,7 @@
  * - game code IMWE instead of Black 2's IREO (as a community randomizer for the hack checks for it,
  *   github.com/sidtharthj/boundless-black-randomiser bb2rando/randomizer.py GAMECODE);
  * - Black 2's party struct (PK5, 220 bytes) and save blocks; species 1–649 at their National Dex numbers, the later
- *   ones by the names in the ROM (shared/live/romspecies.mjs gen5Species: all 1,025 found) – Skwovet and Pawmi live;
+ *   ones by the ROM's National Dex order (a/0/9/7, file 3) – Skwovet and Pawmi live;
  * - abilities at +0x15 (Blaze, Cheek Pouch, Water Absorb read live); the high byte at +0x43 for abilities past 255
  *   ("B2A\x01" at +0x44, shared/monstats.mjs) comes from the community's PKHeX fork and wasn't met yet;
  * - regional forms as the form number at +0x40 (Galarian Zigzagoon, Paldean Wooper: form 1), their types from the
@@ -41,8 +41,6 @@ const BOUNDLESS_BLACK_2 = Object.freeze({
   // 40 PC boxes: 1–24 where Black 2 keeps them, 25–40 in the hack's own part of the save (not read) – so the boxes read
   // are only part of the PC: their Pokémon count as catches, but one that isn't in them may just sit in box 25–40
   boxes: 40,
-  // souldew's randomizer (UPR ZX 4.6.1) only knows Black 2's 649 Pokémon and its file sizes: it can't randomize it
-  randomizer: 'unsupported',
   // its own level caps, built into the game (experience stops at them): the hack's documentation (magickappy.github.io/
   // boundless-black-2/docs › Level caps) – the same in every mode. Not read from its trainers: its trainer-class text has
   // 445 classes and its leaders come back in other classes (the Johto post-game, the PWT), and the caps are the

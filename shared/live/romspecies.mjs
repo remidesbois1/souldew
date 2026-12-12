@@ -241,7 +241,7 @@ export function romSpecies(rom, opts = {}) {
  * Species data of a Gen 5 ROM (Black, White, Black 2, White 2 – and a hack with a game code of its own that is one of
  * them: shared/hackprofiles.mjs). The retail games keep the National Dex number in the Pokémon's data, 1–649; a hack
  * that added the later Pokémon (Boundless Black 2: 1,025 of them, 710–1085 in an order of its own) numbers those its own
- * way – read here by the names in the ROM's species text, never by number. The text bank is the one in a/0/0/2 whose
+ * way – read from its National Dex order, falling back to names. The text bank is the one in a/0/0/2 whose
  * names 1–649 are the National Dex's (Black 2: bank 90 – 687 entries, the ones after 649 Egg, Bad Egg and placeholders).
  * `opts` = { dexNames, dexNamesOther } as for romSpecies. → { gen: 5, engine: 'vanilla' | 'expanded', count, changed,
  * map?, unknown?, source } (`map` only when a number past 649 names a Pokémon) or null. Never throws.
@@ -249,11 +249,25 @@ export function romSpecies(rom, opts = {}) {
 export function gen5Species(rom, opts = {}) {
   try {
     if (!rom || rom.length < 0x200) return null;
-    const code = baseCodeOf(String.fromCharCode(...rom.subarray(0x0c, 0x10))).slice(0, 3);
-    if (!/^IR[ABDE]$/.test(code)) return null;
+    const header = String.fromCharCode(...rom.subarray(0x0c, 0x10));
+    if (!/^IR[ABDE]/.test(baseCodeOf(header))) return null;
+    const files = listNdsFiles(rom);
+    if (header === 'IMWE') {
+      // The same order the randomizer uses. Shortened names aren't always unique; 650–709 aren't species.
+      const index = ndsFile(rom, 'a/0/9/7', files);
+      const order = index && parseNarc(index)[3];
+      if (order?.length === 1025 * 2) {
+        const map = Array(1086).fill(0);
+        for (let n = 1; n <= 1025; n++) {
+          const id = order[n * 2 - 2] | (order[n * 2 - 1] << 8);
+          if (map[id] || (n <= 649 ? id !== n : id < 710 || id > 1085)) return null;
+          map[id] = n;
+        }
+        return { gen: 5, engine: 'expanded', count: 1085, changed: 376, map, unknown: {}, source: { order: 'a/0/9/7#3' } };
+      }
+    }
     const dex = opts.dexNames || [];
     if (dex.length < 650) return null;
-    const files = listNdsFiles(rom);
     const narc = ndsFile(rom, 'a/0/0/2', files);
     if (!narc) return null;
     const banks = parseNarc(narc);

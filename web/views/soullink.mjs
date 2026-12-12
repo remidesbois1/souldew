@@ -954,7 +954,7 @@ function NewRun({ gameId, hackId, patchPick, romPick, friendPick, from, mode: se
         : inspect.failed ? t('new.checkFailed', 'This combination of game and ROM hack doesn’t work – see the message above.')
         // (a hack with a randomizer of its own – Pokémon Quetzal: its new-game options)
         : hackNoUpr && hack?.ownRandomizer ? t('new.ownRandomizer', 'souldew can’t randomize {hack} – but the hack has a randomizer of its own: switch it on in the game’s options when you start a new game.', { hack: hack.name })
-        // (a hack the randomizer doesn't know – Boundless Black 2, Unbound …: said by its name, before anything about Java)
+        // (a hack the randomizer doesn't know – Unbound …: said by its name, before anything about Java)
         : hackNoUpr ? (solo ? t('new.hackNoRandoSolo', '{hack} can’t be randomized – souldew’s randomizer only knows the original games’ data. You can still play the Nuzlocke without it.', { hack: hack.name })
           : t('new.hackNoRando', '{hack} can’t be randomized – souldew’s randomizer only knows the original games’ data. You can still play a regular SoulLink.', { hack: hack.name }))
         : inspect.info?.missingTool === 'javaCrash' ? javaCrashText(solo ? t('new.javaCrashSolo', 'You can still play the Nuzlocke without the randomizer.') : t('new.javaCrashLink', 'You can still play a regular SoulLink.'))

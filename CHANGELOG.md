@@ -2,6 +2,11 @@
 
 `npm run release` takes the release notes from the section of the version being released.
 
+## Unreleased
+
+- **Boundless Black 2 v1.0.8:** choose a randomizer preset in New Nuzlocke or New SoulLink. The randomizer and
+  tracker both use the game's own National Dex order, including Pokémon added after Black 2.
+
 ## 3.3.2
 
 - **Game Boy games in other languages are tracked live again** (ticket #101): German, French, Spanish and Italian Red,

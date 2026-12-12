@@ -273,7 +273,8 @@ too: in both, the wild encounters, statics and (Gen 7) totems are read with `wit
 know (a modded game, a hack like Prismatic Moon) reads as its species with the form number kept, where UPR alone gave
 the entry no Pokémon and stopped with a NullPointerException (#104, GH #119); a game without such an entry is read and
 randomized byte for byte as before (`SoulLinkBridge formes`, `test/randoformes.test.mjs`). Rebuild the bridge after changing it:
-`javac --release 8 -cp tools/upr/PokeRandoZX.jar:tools/upr-bridge -d tools/upr-bridge tools/upr-bridge/SoulLinkBridge.java tools/upr-bridge/TmFollow.java tools/upr-bridge/com/dabomstew/pkrandom/SysConstants.java`.
+`javac --release 8 -encoding UTF-8 -cp tools/upr-bridge:tools/upr/PokeRandoZX.jar -d tools/upr-bridge tools/upr-bridge/*.java tools/upr-bridge/com/dabomstew/pkrandom/SysConstants.java tools/upr-bridge/com/dabomstew/pkrandom/constants/GlobalConstants.java tools/upr-bridge/com/dabomstew/pkrandom/newnds/NDSY9Entry.java tools/upr-bridge/com/dabomstew/pkrandom/pokemon/Effectiveness.java`
+(use `;` instead of `:` in the classpath on Windows).
 Determinism: Sun built byte-identical with Temurin 17, OpenJDK 21 and 27 ("Nuzlocke hard mode" and "Chaos"); the Gen 6/7
 handlers' only enum-keyed map iteration is the weakness-berry table behind `Effectiveness.against`, already fixed.
 Game updates aren't loaded (UPR could only write them as LayeredFS – it refuses one .cxi with an update loaded), and a

@@ -158,7 +158,10 @@ public class SoulLinkBridge {
             if (followTms) ((TmFollow.Host) handler).setTmFollow(TmFollow.snapshot(handler));
             return handler;
         }
-        if (new Gen4RomHandler.Factory().isLoadable(path)) {
+        if (BoundlessRomHandler.matches(path)) {
+            SafeGen5RomHandler.enableFairyByte();
+            handler = new BoundlessRomHandler(random);
+        } else if (new Gen4RomHandler.Factory().isLoadable(path)) {
             handler = new SafeGen4RomHandler(random);
         } else if (new Gen5RomHandler.Factory().isLoadable(path)) {
             SafeGen5RomHandler.enableFairyByte();
@@ -444,13 +447,13 @@ public class SoulLinkBridge {
         return pokes;
     }
 
-    private static void setField(Class<?> owner, Object o, String name, Object value) throws Exception {
+    static void setField(Class<?> owner, Object o, String name, Object value) throws ReflectiveOperationException {
         Field f = owner.getDeclaredField(name);
         f.setAccessible(true);
         f.set(o, value);
     }
 
-    private static java.lang.reflect.Method method(Class<?> owner, String name, Class<?>... params) throws Exception {
+    static java.lang.reflect.Method method(Class<?> owner, String name, Class<?>... params) throws ReflectiveOperationException {
         java.lang.reflect.Method m = owner.getDeclaredMethod(name, params);
         m.setAccessible(true);
         return m;
