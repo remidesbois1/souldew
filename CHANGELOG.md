@@ -9,6 +9,9 @@
   tweaks are available. The Pokédex map follows randomized encounters, and static encounters include Kyurem's
   two fusions and the extra egg choices. The starter selection shows each Pokémon’s actual primary type,
   even when only types are randomized.
+- **Boundless Black 2 shows its own Pokémon:** sprites (shiny too), names, moves and abilities come from the game
+  itself, including its regional forms, Megas, Gigantamax forms and other forms. Picking a Pokémon on the board
+  offers its forms, each with its own types, and a Pokémon in battle shows the form it is in.
 
 ## 3.3.2
 

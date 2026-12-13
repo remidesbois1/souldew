@@ -209,7 +209,7 @@ export class LiveTables {
     // → National Dex by the ROM's names, its own item names (server/lib/romloc.mjs romData `items`); its moves are the
     // National numbers already (the hack follows Generation 9's), its abilities up to 298 too (see pkMon)
     if (sp.gen === 5) {
-      t.sp5 = { map: sp.map, fake: sp.unknown && Object.keys(sp.unknown).length ? sp.unknown : null, max: sp.count || sp.map.length - 1, items: own?.items?.names || null };
+      t.sp5 = { map: sp.map, fake: sp.unknown && Object.keys(sp.unknown).length ? sp.unknown : null, max: sp.count || sp.map.length - 1, items: own?.items?.names || null, forms: sp.boundless?.forms };
       return t;
     }
     t.idx3 = sp.map;
@@ -1050,6 +1050,7 @@ function pkMon(raw, gen, T) {
   return {
     key: `${pid.toString(16).padStart(8, '0')}-${tid}-${sid}`,
     pid, species, nickname, isEgg: !!(iv32 & 0x40000000), item,
+    ...(species !== num ? { rawSpecies: num } : {}), // BattleMon still uses the ROM's numbering
     // (the hack numbers its items its own way: the retail names would be wrong ones – its own name where its text has one)
     ...(S ? { itemOwn: true, ...(item && S.items?.[item] ? { itemName: S.items[item] } : {}) } : {}),
     // (Boundless Black 2's moves go up to 919, Generation 9's numbers)
@@ -2472,14 +2473,29 @@ function battleDS(entry, read, T, state, party) {
   // (Gen 5: a Pokémon with Illusion – Zorua, Zoroark, any with it in a randomized game – looks like another of its side
   // until a hit breaks it: the panel shows what the game shows, its real self only in `real` – illusion5)
   const as = structs ? illusion5(state, enemy.mons, foe, hpOf) : null;
+  const battleForm = (m) => {
+    const forms = T.sp5?.forms?.[m.species];
+    const addr = structs?.get(m.pid)?.addrs[0];
+    if (!addr || !forms?.[1]) return null;
+    // B2 BattleMon: the base form and Transform bit at +0x1B, current ability and form at +0x13C/+0x141.
+    // Addresses above point to species (+0x0C). A transformed Pokémon's form belongs to another species.
+    const flags = read(addr + 0x0f, 1)?.[0];
+    if (flags == null || (flags & 63) !== (m.form || 0)) return null;
+    const data = read(addr + 0x130, 6);
+    if (!data || !forms[data[5]] || data[5] === (m.form || 0)) return null;
+    const ability = u16le(data, 0);
+    return { form: data[5], ...(ability > 0 && ability <= 298 ? { ability } : {}) };
+  };
   const look = as ? { species: as.species, shiny: as.shiny, ...(as.form ? { form: as.form } : {}), real: { species: foe.species, ...(foe.form ? { form: foe.form } : {}) } }
     : { species: foe.species, shiny: foe.shiny, moves: foe.moves, ...(foe.form ? { form: foe.form } : {}) };
+  const changed = !as && battleForm(foe);
+  if (changed) look.form = changed.form;
   state.battle = {
     kind: enemy.mons.length > 1 || foe.key.split('-')[1] !== tid ? 'trainer' : 'wild',
     enemy: { ...look, level: foe.level, hp: foeHp ?? foe.hp, maxHp: foe.maxHp, ...(structs ? foeStatus5(structs.get(foe.pid)) : foeStatusDS(entry, read, state, foe)) },
     active,
     // the battle's own party copy: HP and status conditions as they are now (the save party gets them at the end)
-    party: live && live.map((m) => ({ pid: m.pid, hp: m.hp, maxHp: m.maxHp, status: m.status })),
+    party: live && live.map((m) => ({ pid: m.pid, hp: m.hp, maxHp: m.maxHp, status: m.status, ...battleForm(m) })),
   };
   // (Gen 5: the battle structs' HP wins over the party copy's starting HP – every team member has one)
   if (hps && state.battle.party) state.battle.party = state.battle.party.map((m) => (hps.has(m.pid) ? { ...m, hp: hps.get(m.pid) } : m));
@@ -2610,7 +2626,7 @@ function gen5Struct(read, a, m, copies) {
   const maxHp = u16le(b, o + G5MON.maxHp);
   const hp = u16le(b, o + G5MON.hp);
   const level = b[o + G5MON.level];
-  if (u16le(b, o) !== m.species || !maxHp || maxHp > 999 || hp > maxHp || level < 1 || level > 100) return null;
+  if (u16le(b, o) !== (m.rawSpecies ?? m.species) || !maxHp || maxHp > 999 || hp > maxHp || level < 1 || level > 100) return null;
   const pp = u32le(b, 0);
   let inCopy = false;
   for (const [c, n] of copies) {
@@ -2635,7 +2651,10 @@ function gen5Structs(read, state, mons, copies) {
   if (missing.length && copies.size && (!state.g5scan || now - state.g5scan > 2000)) {
     state.g5scan = now;
     const bySpecies = new Map();
-    for (const m of missing) bySpecies.set(m.species, [...(bySpecies.get(m.species) || []), m]);
+    for (const m of missing) {
+      const id = m.rawSpecies ?? m.species;
+      bySpecies.set(id, [...(bySpecies.get(id) || []), m]);
+    }
     const found = new Map(missing.map((m) => [m.pid, []]));
     const BASE = 0x02200000;
     const ram = read(BASE, 0x200000); // the battle's heap (the Snivy above: 0x0226D8D4)
@@ -2926,7 +2945,8 @@ export function withBattleHp(party, battle, state = null) {
       // (a Pokémon that grew a level in this battle: the battle has its new max HP, the save party the old one until the end)
       const hp = m.maxHp > 0 ? Math.min(b.hp, m.maxHp) : b.hp;
       if (hp === 0 && m.hp > 0 && out?.size && !out.has(m.key)) return m;
-      return { ...m, hp, ...(b.status !== undefined ? { status: b.status } : {}) };
+      return { ...m, hp, ...(b.status !== undefined ? { status: b.status } : {}),
+        ...(b.form !== undefined ? { form: b.form } : {}), ...(b.ability ? { summary: { ...m.summary, ability: b.ability } } : {}) };
     });
   }
   const a = battle.active;

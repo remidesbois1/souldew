@@ -28,7 +28,7 @@ function base64(u8) {
 
 /** What the card shows next to a state: the live team (species, level) and badges at the time it was taken. */
 export function stateInfo({ party, badges, core }) {
-  const team = (party || []).filter((m) => m?.species && !unhatched(m)).slice(0, 6).map((m) => ({ species: m.species, level: m.level, ...(m.shiny ? { shiny: true } : {}) }));
+  const team = (party || []).filter((m) => m?.species && !unhatched(m)).slice(0, 6).map((m) => ({ species: m.species, level: m.level, ...(m.shiny ? { shiny: true } : {}), ...(m.form ? { form: m.form } : {}) }));
   return { core: core || '', party: team, ...(badges !== undefined && badges !== null ? { badges } : {}) };
 }
 
@@ -144,7 +144,7 @@ export function StatePanel({ id, core, gen, version, selected, onLoad, onSave, o
         <span class="tiny faint" title=${s ? new Date(s.at).toLocaleString() : undefined}>${s ? ago(s.at) : t('states.empty', 'Empty')}</span>
       </div>
       ${team.length > 0 && html`<div class="state-team" title=${team.map((m) => `${t('common.lv', 'Lv')} ${m.level}`).join(' · ')}>
-        ${team.map((m) => html`<${Sprite} id=${m.species} shiny=${m.shiny} size=${22} gen=${gen} />`)}
+        ${team.map((m) => html`<${Sprite} id=${m.species} form=${m.form} shiny=${m.shiny} size=${22} gen=${gen} />`)}
         <span class="px tiny">${s.info.badges !== undefined ? html`${t('states.badges', '{n} badge|{n} badges', { n: s.info.badges, count: s.info.badges })} · ` : ''}${t('common.lv', 'Lv')} ${top}</span>
       </div>`}
       ${otherCore && html`<p class="tiny muted state-note">${otherCore}</p>`}

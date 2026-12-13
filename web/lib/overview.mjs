@@ -12,7 +12,7 @@
 import { useState, useEffect, useRef, useCallback } from '/vendor/htm-preact.mjs';
 import { RunDoc } from './doc.mjs';
 import { currentLang } from './i18n.mjs';
-import { romTypesNow } from './data.mjs';
+import { boundlessNow, romTypesNow } from './data.mjs';
 import { UNDOCK_GROUPS, cleanUndockList, awayOf, cleanAction } from '/shared/playlayouts.mjs';
 
 export { cleanUndockList, awayOf, cleanAction };
@@ -51,7 +51,7 @@ function lookNow() {
 function snapshot({ doc, manifest, runData, me, live }) {
   const run = !!(doc && manifest && doc.runId === manifest.id);
   return {
-    type: 'snap', lang: currentLang(), look: lookNow(), romTypes: romTypesNow(), live,
+    type: 'snap', lang: currentLang(), look: lookNow(), romTypes: romTypesNow(), boundless: run ? null : boundlessNow(), live,
     runId: run ? doc.runId : null, manifest: run ? manifest : null, entries: run ? doc.entries : null, runData: run ? runData : null, me: run ? me : null,
   };
 }
@@ -135,13 +135,14 @@ export function useOverviewSync(open, { doc, manifest, runData, me, live }, onAc
   }, [open, doc]);
   // another run, its data (the ROM's types arrive later) or who plays here: the whole picture again
   const first = useRef(true);
+  const boundless = boundlessNow();
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     if (open) post(chan.current, snapshot(latest.current));
-  }, [doc, manifest, runData, me]);
+  }, [doc, manifest, runData, me, boundless]);
   // the live reading: only when something in it changed (the play view reads the game's memory every 700 ms)
   const liveKey = open ? JSON.stringify(live) : '';
   const romTypes = open ? romTypesNow() : null;

@@ -374,7 +374,7 @@ function GroupRow({ area, mons, leads, onPick, marksOf }) {
   const side = (slot) => {
     const mon = mons[slot];
     return html`<${PartyPanel} mon=${mon} gen=${runData.gen} accent=${`var(--${slot})`} lead=${!!mon && leads[slot] === mon} dead=${dead}
-      types=${mon && !mon.maxHp ? runData.types(mon.species, slot) : null} placeholder=${t('board.noMon', 'not in the team')} onPick=${onPick ? (m) => onPick(m, slot) : null} marks=${marks} />`;
+      types=${mon && !mon.maxHp ? runData.types(mon.species, slot, mon.form) : null} placeholder=${t('board.noMon', 'not in the team')} onPick=${onPick ? (m) => onPick(m, slot) : null} marks=${marks} />`;
   };
   const label = area ? areaName(doc, manifest, area) : t('board.unlinked', 'unassigned');
   const strand = html`<svg viewBox="0 0 120 26" preserveAspectRatio="none" aria-hidden="true"><path class="strand" vector-effect="non-scaling-stroke" d="M1 13 C 30 2, 50 24, 60 13 S 92 2, 119 13" /></svg>`;
@@ -430,7 +430,7 @@ function LiveTab({ warnings }) {
     if (l?.party?.length) return l.party.filter((m) => !unhatched(m));
     return party(doc, slot).map((area) => {
       const e = doc.get(`enc:${area}:${slot}`);
-      return e ? { area, species: e.species, nick: e.nickname, level: e.level, shiny: e.shiny } : null;
+      return e ? { area, species: e.species, form: e.form, nick: e.nickname, level: e.level, shiny: e.shiny } : null;
     }).filter(Boolean);
   };
   const teams = Object.fromEntries(slots.map((s) => [s, fromLive(s)]));
@@ -460,7 +460,7 @@ function LiveTab({ warnings }) {
     ${unassigned.map((r, i) => html`<${GroupRow} key=${`u${i}`} ...${r} leads=${leads} onPick=${pick} />`)}
   </div>`;
   const teamsView = html`<${TeamColumns} slots=${slots} teams=${teams} names=${Object.fromEntries(slots.map((s) => [s, names[s].name]))} gen=${runData.gen} me=${me} notes=${notes}
-    typesOf=${(id, s) => runData.types(id, s)} caption=${areaOf} isDead=${deadPair} onPick=${pick} marksOf=${marksOf} />`;
+    typesOf=${(id, s, form) => runData.types(id, s, form)} caption=${areaOf} isDead=${deadPair} onPick=${pick} marksOf=${marksOf} />`;
   const empty = rows.length + unassigned.length === 0;
   const shown = detail && ((detail.key && teams[detail.slot]?.find((m) => m.key === detail.key)) || (!detail.key && detail.mon));
   return html`<div class="stack-l">
@@ -496,7 +496,7 @@ function SoloTeam({ team, areaOf, isDead, onPick, marksOf }) {
   const over = cap && r.levelCaps ? team.filter((m) => m.level > cap).length : 0;
   return html`<section class="solo-team">
     <${PartyGrid} party=${team} gen=${runData.gen} accent="var(--p1)" label=${t('play.yourTeam', 'Your team')}
-      typesOf=${(id) => runData.types(id, 'p1')} isDead=${isDead} onPick=${onPick} marksOf=${marksOf}
+      typesOf=${(id, form) => runData.types(id, 'p1', form)} isDead=${isDead} onPick=${onPick} marksOf=${marksOf}
       caption=${(m) => `${areaOf(m)}${cap && r.levelCaps && m.level > cap ? ` · ${t('solo.overCap', 'over the cap')}` : ''}`} />
     <aside class="solo-side panel">
       ${cap && r.levelCaps ? html`<div class=${`solo-cap ${over ? 'over' : ''}`}><span class="small muted">${t('cap.title', 'Level cap')}</span>
@@ -528,7 +528,7 @@ function Inbox() {
   return html`<section class="inbox">
     <div class="panel-head" style="margin-bottom:4px"><h3>${t('inbox.title', 'From your game')}</h3><p>${t('inbox.hint', 'Decide what to do with these')}</p></div>
     ${alerts.map((a) => html`<div class="inbox-item">
-      <${Sprite} id=${a.mon?.species || a.enc?.species} gen=${runData.gen} />
+      <${Sprite} id=${a.mon?.species || a.enc?.species} form=${(a.mon || a.enc)?.form} shiny=${(a.mon || a.enc)?.shiny} gen=${runData.gen} />
       <div>${a.type === 'fainted'
         ? html`<b>${t('inbox.fainted', '{name} has 0 HP', { name: a.mon.nickname || speciesName(a.mon.species) })}</b><div class="small muted">${areaName(doc, manifest, a.area)}</div>`
         : html`<b>${t('inbox.missing', '{name} is gone from your game', { name: speciesName(a.enc.species) })}</b><div class="small muted">${t('inbox.missingHint', '{area} – released or traded?', { area: areaName(doc, manifest, a.area) })}</div>`}</div>
@@ -541,7 +541,7 @@ function Inbox() {
       const freeGift = !bonusShiny && ['egg', 'special'].includes(it.reason) && r.gifts === 'free';
       const keep = bonusShiny ? 'shiny' : freeGift ? 'gift' : null;
       return html`<div class="inbox-item">
-        <${Sprite} id=${it.mon.species} shiny=${it.mon.shiny} gen=${runData.gen} />
+        <${Sprite} id=${it.mon.species} form=${it.mon.form} shiny=${it.mon.shiny} gen=${runData.gen} />
         <div><b>${it.mon.nickname || speciesName(it.mon.species)}</b> <span class="small muted">${t('common.lv', 'Lv')} ${it.mon.level || it.mon.metLevel || '?'}${it.mon.shiny ? ` · ${t('common.shiny', 'shiny')}` : ''}</span>
           <div class="small muted">${it.where ? t('inbox.caughtAt', 'Caught at {where}', { where: it.where }) : t('inbox.noLocation', 'This game doesn’t record where it was caught')}${it.reason === 'occupied' ? ` – ${t('inbox.occupied', 'you already have an encounter there')}` : ''}${it.reason === 'egg' ? ` – ${t('inbox.egg', 'hatched from an egg: pick the area it counts for')}` : ''}${it.reason === 'special' ? ` – ${t('inbox.special', 'a trade or gift, not a route encounter: pick the area it counts for')}` : ''}${it.reason === 'handEntry' ? ` – ${t('inbox.handEntry', 'the {name} you entered for {area}? “Assign” links it', { name: speciesName(it.mon.species), area: areaName(doc, manifest, it.guess) })}` : ''}${it.reason === 'removed' ? ` – ${t('inbox.removed', 'taken off its encounter by hand: assign it to an area, or ignore it')}` : ''}${it.reason === 'dupe' ? ` – ${it.dupeMissed ? t('inbox.dupeMissed', 'dupes clause: this evolution line already got away once ({area})', { area: areaName(doc, manifest, it.dupeArea) }) : t('inbox.dupe', 'dupes clause: this evolution line is already caught ({area})', { area: areaName(doc, manifest, it.dupeArea) })}` : ''}</div></div>
         <div class="row" style="gap:6px">
@@ -693,7 +693,12 @@ export function EncounterModal({ area, slot, onClose, species: given = null }) {
   const { doc, manifest, me, runData, inbox, setInbox } = useApp();
   const existing = doc.get(`enc:${area}:${slot}`, null);
   const [outcome, setOutcome] = useState(existing?.outcome || 'caught');
-  const [species, setSpecies] = useState(existing?.species || given || null);
+  const [species, chooseSpecies] = useState(existing?.species || given || null);
+  const [chosenForm, chooseForm] = useState(existing?.form || 0);
+  const setSpecies = (id) => {
+    if (species !== id) chooseForm(0);
+    chooseSpecies(id);
+  };
   const [nickname, setNickname] = useState(existing?.nickname || '');
   const [level, setLevel] = useState(existing?.level || '');
   const [shiny, setShiny] = useState(!!existing?.shiny);
@@ -714,13 +719,16 @@ export function EncounterModal({ area, slot, onClose, species: given = null }) {
   const [linkKey, setLinkKey] = useState(undefined); // undefined: not chosen yet – the only candidate is linked (not one to move)
   const only = cands.length === 1 && !cands[0].from ? cands[0].key : null;
   const linked = cands.find((c) => c.key === (linkKey === undefined ? only : linkKey)) || null;
+  const shownId = linked?.species || species;
+  const form = linked ? linked.form || 0 : chosenForm;
+  const forms = runData.romSpecies?.boundless?.forms[shownId];
   const save = () => {
     const caught = outcome === 'caught';
     const key = (caught && (existing?.key || linked?.key)) || null;
     // (linked: the game's Pokémon as it is now – a Pidgey entered for the Pidgeotto it has become isn't an evolution)
     const data = {
       outcome, species: caught && linked ? linked.species : species, nickname: caught ? nickname.trim() || (linked?.nickname ?? '') : '', level: caught ? Number(level) || linked?.level || null : null,
-      shiny: caught && (shiny || !!linked?.shiny), key, ...(caught && linked?.form ? { form: linked.form } : {}),
+      shiny: caught && (shiny || !!linked?.shiny), key, ...(forms || (caught && linked?.form) ? { form } : {}),
     };
     if (caught && linked?.from) moveEncounter(doc, manifest, linked.from, area, slot, data, { by: me });
     else setEncounter(doc, manifest, area, slot, data, { by: me, rd: runData });
@@ -732,7 +740,11 @@ export function EncounterModal({ area, slot, onClose, species: given = null }) {
       : t('enc.dupeMissed', 'Dupes clause: this evolution line already got away from {name} ({area}).', { name: names[dupe.slot].name, area: areaName(doc, manifest, dupe.area) })
     : solo ? t('enc.dupeSolo', 'Dupes clause: you already caught this one ({area}) – keep looking.', { area: areaName(doc, manifest, dupe.area) })
       : t('enc.dupe', 'Dupes clause: {name} already owns this evolution line ({area}).', { name: names[dupe.slot].name, area: areaName(doc, manifest, dupe.area) }));
-  const shown = species && html`<div class="row"><${Sprite} id=${species} shiny=${outcome === 'caught' && shiny} size=${64} gen=${runData.gen} /><div><h3>${speciesName(species)}</h3><${Types} types=${runData.types(species, slot)} />
+  const shown = species && html`<div class="row"><${Sprite} id=${shownId} form=${form} shiny=${outcome === 'caught' && (shiny || linked?.shiny)} size=${64} gen=${runData.gen} /><div class="stack-s">
+    ${!linked && forms?.[1] ? html`<select aria-label=${t('form.choose', 'Choose form')} value=${form} onChange=${(e) => chooseForm(Number(e.target.value))}>
+      ${Object.keys(forms).filter((k) => forms[k]).map((k) => html`<option value=${k}>${speciesFormName(shownId, Number(k), runData.gen)}</option>`)}
+    </select>` : html`<h3>${speciesFormName(shownId, form, runData.gen)}</h3>`}
+    <${Types} types=${runData.types(shownId, slot, form)} />
     ${outcome === 'missed' && seen && species === seen.species && html`<p class="tiny faint">${t('enc.missedSeen', 'From the last battle here – souldew saw it live.')}</p>`}</div></div>`;
   return html`<${Modal} open=${true} onClose=${onClose} title=${solo ? areaName(doc, manifest, area) : `${areaName(doc, manifest, area)} · ${names[slot].name}`}
     footer=${html`${existing && html`<button class="btn danger" onClick=${() => { setEncounter(doc, manifest, area, slot, null, { by: me }); onClose(); }}>${t('common.delete', 'Delete')}</button>`}<span class="spacer"></span>
@@ -794,7 +806,7 @@ function DeathModal({ area, onClose }) {
     footer=${html`<button class="btn ghost" onClick=${onClose}>${t('common.cancel', 'Cancel')}</button>
       <button class="btn danger" onClick=${() => { markDead(doc, manifest, area, { slot: by, cause: cause.trim(), level: st.encs[by]?.level ?? null }); play('death', status?.config?.sounds !== false); onClose(); }}>
         ${n === 1 ? t('death.confirmSolo', 'Send it to the graveyard') : n > 2 ? t('death.confirmGroup', 'Send all of them to the graveyard') : t('death.confirm', 'Send both to the graveyard')}</button>`}>
-    <div class="row" style="justify-content:center;gap:28px">${mons.map((e) => html`<div class="stack-s center"><${Sprite} id=${e.species} size=${72} gen=${runData.gen} /><span class="small">${e.nickname || speciesName(e.species)}</span></div>`)}</div>
+    <div class="row" style="justify-content:center;gap:28px">${mons.map((e) => html`<div class="stack-s center"><${Sprite} id=${e.species} form=${e.form} shiny=${e.shiny} size=${72} gen=${runData.gen} /><span class="small">${e.nickname || speciesFormName(e.species, e.form, runData.gen)}</span></div>`)}</div>
     <p class="muted">${n === 1 ? t('death.textSolo', 'This Pokémon is dead from now on – it may not be used again.')
       : n > 2 ? t('death.textGroup', 'Every Pokémon of this group is dead from now on. The others are notified right away.')
         : t('death.text', 'Both Pokémon of this pair are dead from now on. Your partner is notified right away.')}</p>
@@ -861,7 +873,7 @@ export function GravesTab({ readOnly = false }) {
         const cause = causeText(doc, manifest, p.cause);
         const lv = p.level ?? (solo ? mons[0]?.[1]?.level : null);
         return html`<div class="grave">
-          <div class="row" style="gap:2px;justify-content:center">${mons.map(([s, e]) => html`<span class="grave-mon" style=${`--acc:var(--${s})`} title=${speciesName(e.species)}><${Sprite} id=${e.species} size=${48} gen=${runData.gen} /></span>`)}</div>
+          <div class="row" style="gap:2px;justify-content:center">${mons.map(([s, e]) => html`<span class="grave-mon" style=${`--acc:var(--${s})`} title=${speciesFormName(e.species, e.form, runData.gen)}><${Sprite} id=${e.species} form=${e.form} shiny=${e.shiny} size=${48} gen=${runData.gen} /></span>`)}</div>
           <b class="small">${joinNames(mons.map(([, e]) => e.nickname || speciesName(e.species)))}</b>
           <span class="rip">${a.name}</span>
           ${solo && lv && html`<span class="tiny muted">${t('graves.levelAtDeath', 'died at Lv {lv}', { lv })}</span>`}
@@ -946,7 +958,7 @@ function StatsTab() {
       <section class="panel stack-s">
         <h3>${t('stats.survivor', 'Longest survivor')}</h3>
         ${surv
-          ? html`<div class="row survivor"><${Sprite} id=${surv.species} shiny=${survEnc?.shiny} size=${64} gen=${runData.gen} />
+          ? html`<div class="row survivor"><${Sprite} id=${surv.species} form=${survEnc?.form} shiny=${survEnc?.shiny} size=${64} gen=${runData.gen} />
               <div class="stack-s" style="gap:2px"><b>${survEnc?.nickname || speciesName(surv.species)}</b>
                 <span class="small muted">${areaName(doc, manifest, surv.area)}</span>
                 <span class="small">${t('stats.levelsGained', '+{n} level since the catch|+{n} levels since the catch', { n: surv.levels, count: surv.levels })}</span></div></div>`

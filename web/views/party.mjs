@@ -128,7 +128,7 @@ export function PartyGrid({ party, gen = 4, compact, accent, emptySlots = true, 
     <div class=${`party ${layout === 'row' ? 'row' : ''} ${small ? 'compact' : ''}`} role="list" aria-label=${label || t('party.title', 'Party')}>
       ${mons.map((m, i) => html`<div role="listitem" class="party-cell" key=${m.key || `${i}-${m.species}`}>
         <${PartyPanel} mon=${m} gen=${gen} lead=${i === 0} compact=${small} accent=${accent} index=${i} onPick=${onPick} noItems=${noItems}
-          dead=${isDead ? isDead(m) : false} types=${typesOf && !m.maxHp ? typesOf(m.species) : null} caption=${caption ? caption(m) : null} marks=${marksOf ? marksOf(m) : null} /></div>`)}
+          dead=${isDead ? isDead(m) : false} types=${typesOf && !m.maxHp ? typesOf(m.species, m.form) : null} caption=${caption ? caption(m) : null} marks=${marksOf ? marksOf(m) : null} /></div>`)}
       ${Array.from({ length: pad }, (_, i) => html`<div role="listitem" class="party-cell" key=${`empty-${i}`}><${PartyPanel} mon=${null} compact=${small} accent=${accent} /></div>`)}
     </div>
   </div>`;
@@ -149,7 +149,7 @@ export function TeamColumns({ slots, teams, names, gen = 4, typesOf, caption, is
         ${notes?.[s] && html`<span class="tiny stale-team">${notes[s]}</span>`}
         <span class="tiny faint">${(teams?.[s] || []).filter((m) => m?.species && !unhatched(m)).length}/6</span></div>`}
       <${PartyGrid} party=${teams?.[s] || []} gen=${gen} accent=${`var(--${s})`} label=${names?.[s] || ''}
-        typesOf=${typesOf ? (id) => typesOf(id, s) : null} caption=${caption ? (m) => caption(m, s) : null} isDead=${isDead ? (m) => isDead(m, s) : null}
+        typesOf=${typesOf ? (id, form) => typesOf(id, s, form) : null} caption=${caption ? (m) => caption(m, s) : null} isDead=${isDead ? (m) => isDead(m, s) : null}
         onPick=${onPick ? (m) => onPick(m, s) : null} marksOf=${marksOf ? (m) => marksOf(m, s) : null} />
     </div>`)}
   </div>`;

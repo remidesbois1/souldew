@@ -18,6 +18,7 @@ import { ROM_EXTENSIONS, PATCH_EXTENSIONS, isCtrExt, matchCatalog, dsGeneration 
 import { ALL_SLOTS, slotsOf, runMode } from '../shared/slots.mjs';
 import { scanLibrary, catalog, loadFile, importFiles, removeStaleParts, uploadTarget, resolveId, discoverRoms, approvedFolder, placeUploadedZip, unpackLibraryZip, MAX_CTR_BYTES, setRomHack, removeCtrUpdate } from './lib/library.mjs';
 import { freeBytes } from './lib/zip.mjs';
+import { spritePng } from './lib/romsprites.mjs';
 import { saveCover, deleteCover, coverFile, customCovers, coverUrl, COVER_LIMIT } from './lib/covers.mjs';
 import { inspectCtr, ncchSizeOf } from './lib/ctrrando.mjs';
 import { shinySupport, isOriginalRom } from './lib/shiny.mjs';
@@ -2578,6 +2579,12 @@ export function startServer({ port = 7373, host = '127.0.0.1', background = true
           return send(res, 200, result === undefined ? null : result);
         }
         return send(res, 404, { error: 'Unknown API endpoint', code: 'badRequest' });
+      }
+      const localSprite = path.match(/^\/sprites\/boundless\/([a-f0-9]{40})\/(\d{1,5})(-shiny)?\.png$/);
+      if (localSprite) {
+        const png = spritePng(CACHE_DIR, localSprite[1], Number(localSprite[2]), !!localSprite[3]);
+        return png ? send(res, 200, png, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=31536000, immutable' })
+          : send(res, 404, 'unknown sprite');
       }
       const sprite = path.match(/^\/sprites\/([a-z0-9]+)\/(\d{1,5})\.(png|gif)$/); // (10001+: PokeAPI's forms)
       if (sprite) {

@@ -424,6 +424,39 @@ function battleStruct(m, addr, { pp, species, maxHp, hp, level }) {
   m.write(addr - 0x0c, b);
 }
 
+test('Boundless: an in-battle Mega and an expanded Dex opponent follow the battle structs, not the frozen PK5s', () => {
+  const entry = findEntry(TABLE, { platform: 'nds', code: 'IMWE' });
+  const map = [];
+  map[6] = 6;
+  map[710] = 650;
+  const tables = T.withSpecies({ gen: 5, map, boundless: { forms: { 6: [{}, {}, {}], 650: [{}, {}] } } });
+  const mine = { pid: 0x0badf00d, species: 6, level: 50, hp: 100, maxHp: 120, ability: 66 };
+  const foe = { pid: 0x5eed0042, species: 710, level: 48, hp: 100, maxHp: 100 };
+  const m = black2({ mons: [pk5(mine)] });
+  for (const [mon, copy, addr] of [[mine, 0x02257d6c, 0x0225b1f0], [foe, 0x0225882c, 0x0225b638]]) {
+    m.write(copy, [6, 0, 0, 0, 1, 0, 0, 0, ...pk5(mon)]);
+    battleStruct(m, addr, { pp: copy + 8, ...mon, hp: 72 });
+    m.write(addr + 0x130, [70, 0, 0, 0, 4, mon === mine ? 2 : 1]);
+  }
+  m.write(0x021b5138, [0x00, 0x21]);
+  const state = {};
+  const poll = () => {
+    const saved = readLiveParty(entry, m.read, tables, state).party;
+    const fight = readLiveBattle(entry, m.read, tables, state, saved);
+    return { saved, foe: fight?.enemy, me: withBattleHp(saved, fight)[0] };
+  };
+  for (let i = 0; i < 6; i++) poll();
+  const r = poll();
+  assert.deepEqual([r.me.form, r.me.summary.ability, r.me.hp], [2, 70, 72]);
+  assert.deepEqual([r.foe.species, r.foe.form, r.foe.hp], [650, 1, 72]);
+  assert.equal(r.saved[0].form, undefined);
+  m.write(0x0225b1f0 + 0x0f, [0x20]); // Transform: the target's form isn't ours
+  assert.equal(poll().me.form, undefined);
+  m.write(0x0225b1f0 + 0x0f, [0]);
+  m.write(0x0225b1f0 + 0x135, [31]); // invalid form
+  assert.equal(poll().me.form, undefined);
+});
+
 test('Black 2: a wild Pokémon that looks like a benched one fainting never kills it – battle structs are told by PID (#12)', () => {
   const e = findEntry(TABLE, { platform: 'nds', code: 'IREO' });
   // the player's Patrat (Lv. 3, 16 HP) leads and is switched out for Tepig, against a wild Patrat with the same level and max HP

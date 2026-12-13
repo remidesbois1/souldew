@@ -34,10 +34,19 @@ const nameLang = () => (P?.names?.[currentLang()] ? currentLang() : 'en');
 // named as the game names them (shared/live/romspecies.mjs `unknown`).
 export const FAKEMON = 20000; // = shared/live/parse.mjs FAKEMON (PokeAPI's form ids run from 10001)
 let ROM_SPECIES = null;
+let liveSpecies = null;
+let runSpecies = null;
+let boundless = null;
+export const boundlessNow = () => boundless;
 let ROM_CEILING = null; // the highest National Dex number the running ROM holds (a hack with later Pokémon)
-export function setRomSpecies(sp) {
-  ROM_SPECIES = sp?.unknown && Object.keys(sp.unknown).length ? sp.unknown : null;
-  ROM_CEILING = speciesCeiling(sp);
+export function setRomSpecies(sp, run = false) {
+  // Closing the emulator reveals the same run's board, which still needs its ROM data.
+  if (run) runSpecies = sp;
+  else liveSpecies = sp;
+  const active = liveSpecies || runSpecies;
+  boundless = active?.boundless || null;
+  ROM_SPECIES = active?.unknown && Object.keys(active.unknown).length ? active.unknown : null;
+  ROM_CEILING = speciesCeiling(active);
 }
 
 /** The last National Dex number of each generation's games. */
@@ -55,13 +64,16 @@ export function setRomTypes(t) {
 }
 export const romTypesNow = () => ROM_TYPES;
 
-export function speciesName(id, lang = nameLang()) {
+export function speciesName(id, lang) {
   if (!id) return '';
+  // Explicit language requests (notably the English Showdown export) use the standard tables.
+  if (!lang && boundless?.names[id]) return boundless.names[id];
+  lang ||= nameLang();
   if (id > FAKEMON && ROM_SPECIES?.[id - FAKEMON]) return ROM_SPECIES[id - FAKEMON];
   return P?.names?.[lang]?.[id] || P?.names?.en?.[id] || `#${id}`;
 }
 
-/** What a form is called (shared/forms.mjs formKind: 'mega', 'megaX', 'megaY', 'primal', 'alola'), '' for none. */
+/** What a form is called (shared/forms.mjs formKind, shared/live/boundless.mjs kinds), '' for none. */
 export function formLabel(kind) {
   switch (kind) {
     case 'mega': return t('form.mega', 'Mega');
@@ -69,6 +81,39 @@ export function formLabel(kind) {
     case 'megaY': return t('form.megaY', 'Mega Y');
     case 'primal': return t('form.primal', 'Primal');
     case 'alola': return t('form.alola', 'Alolan form');
+    case 'galar': return t('form.galar', 'Galarian form');
+    case 'hisui': return t('form.hisui', 'Hisuian form');
+    case 'paldea': return t('form.paldea', 'Paldean form');
+    case 'megaZ': return t('form.megaZ', 'Mega Z');
+    case 'gmax': return t('form.gmax', 'Gigantamax');
+    case 'paldeaBlaze': return t('form.paldeaBlaze', 'Blaze Breed');
+    case 'paldeaAqua': return t('form.paldeaAqua', 'Aqua Breed');
+    case 'galarZen': return t('form.galarZen', 'Galarian Zen Mode');
+    case 'rotomHeat': return t('form.rotomHeat', 'Heat');
+    case 'rotomWash': return t('form.rotomWash', 'Wash');
+    case 'rotomFrost': return t('form.rotomFrost', 'Frost');
+    case 'rotomFan': return t('form.rotomFan', 'Fan');
+    case 'rotomMow': return t('form.rotomMow', 'Mow');
+    case 'origin': return t('form.origin', 'Origin Forme');
+    case 'sky': return t('form.sky', 'Sky Forme');
+    case 'therian': return t('form.therian', 'Therian Forme');
+    case 'kyuremWhite': return t('form.kyuremWhite', 'White Kyurem');
+    case 'kyuremBlack': return t('form.kyuremBlack', 'Black Kyurem');
+    case 'ash': return t('form.ash', 'Ash-Greninja');
+    case 'eternal': return t('form.eternal', 'Eternal Flower');
+    case 'complete': return t('form.complete', 'Complete Forme');
+    case 'unbound': return t('form.unbound', 'Unbound');
+    case 'school': return t('form.school', 'School Form');
+    case 'necrozmaDusk': return t('form.necrozmaDusk', 'Dusk Mane');
+    case 'necrozmaDawn': return t('form.necrozmaDawn', 'Dawn Wings');
+    case 'necrozmaUltra': return t('form.necrozmaUltra', 'Ultra');
+    case 'crowned': return t('form.crowned', 'Crowned');
+    case 'calyrexIce': return t('form.calyrexIce', 'Ice Rider');
+    case 'calyrexShadow': return t('form.calyrexShadow', 'Shadow Rider');
+    case 'bloodmoon': return t('form.bloodmoon', 'Bloodmoon');
+    case 'hero': return t('form.hero', 'Hero Form');
+    case 'terastal': return t('form.terastal', 'Terastal Form');
+    case 'stellar': return t('form.stellar', 'Stellar Form');
     default: return '';
   }
 }
@@ -80,7 +125,8 @@ export function formLabel(kind) {
  */
 export function speciesFormName(id, form = 0, gen = 7, lang) {
   const name = speciesName(id, lang);
-  const label = form && id < FAKEMON ? formLabel(formKind(id, form, gen)) : '';
+  const own = boundless?.forms[id]?.[form];
+  const label = form && id < FAKEMON ? (own ? formLabel(own.kind) || t('form.number', 'Form {n}', { n: form }) : formLabel(formKind(id, form, gen))) : '';
   return label && name ? t('form.named', '{name} ({form})', { name, form: label }) : name;
 }
 
@@ -101,13 +147,17 @@ export function typeLabel(type) {
   return TYPE_LABELS[t] || P?.typeNames?.[currentLang()]?.[t] || P?.typeNames?.en?.[t] || t;
 }
 
-export function moveName(id, lang = currentLang()) {
+export function moveName(id, lang) {
+  if (!lang && boundless?.moves[id]) return boundless.moves[id];
+  lang ||= currentLang();
   const l = P?.moves?.[lang] ? lang : 'en';
   return P?.moves?.[l]?.[id] || '';
 }
 
 /** An ability's name by its number (the games number them alike from Gen 3 on); '' when unknown. */
-export function abilityName(id, lang = currentLang()) {
+export function abilityName(id, lang) {
+  if (!lang && boundless?.abilities[id]) return boundless.abilities[id];
+  lang ||= currentLang();
   const l = P?.abilities?.[lang] ? lang : 'en';
   return (Number.isInteger(id) && id > 0 && (P?.abilities?.[l]?.[id] || P?.abilities?.en?.[id])) || '';
 }
@@ -150,8 +200,11 @@ export function giftItemName(id, gen, lang = currentLang()) {
  * alternate form (shared/forms.mjs – PokeAPI's own number for it; Gen 4/5's sprite sets have them, the others show
  * today's sprite of the form: a 3DS game's Mega or Alolan form, an expanded GBA engine's Mega).
  */
-export function spriteUrl(id, { gen = 4, shiny = false, form = 0 } = {}) {
+export function spriteUrl(id, { gen = boundless ? 5 : 4, shiny = false, form = 0 } = {}) {
   if (!id || id > FAKEMON) return ''; // (a ROM hack's own Pokémon has no sprite here)
+  const sprites = gen === 5 && boundless?.sprites;
+  const index = sprites?.index?.[id]?.[form];
+  if (index != null) return `/sprites/boundless/${sprites.key}/${index}${shiny ? '-shiny' : ''}.png`;
   // (Gen 3: an expanded engine's Megas and Primal forms – shared/live/romspecies.mjs gen3Forms – in today's style)
   const fid = form && gen >= 3 ? formSpriteId(id, form) : id;
   if (fid !== id) {
@@ -247,10 +300,10 @@ export class RunData {
    * The game's own data from its ROM (server/lib/romloc.mjs, computed in a worker): its types (any game – a hack may
    * have changed them) and, for a GBA game, which Pokémon it holds (a hack with later generations' Pokémon: Run & Bun,
    * Light Platinum – also a ROM that was patched before it was added). Only needed while no player's randomizer data
-   * is here. → the scan's result, or null (none needed, or it failed).
+   * is here, except on Boundless where even randomized runs need the ROM's sprites and form index.
    */
   async romFetch(manifest) {
-    const out = Object.entries(manifest?.outputs || {}).find(([s, o]) => !this.byId[s] && o?.rom);
+    const out = Object.entries(manifest?.outputs || {}).find(([s, o]) => o?.rom && (!this.byId[s] || manifest.game?.code === 'IMWE'));
     if (!out) return null;
     const src = `/api/runs/${manifest.id}/file?inline=1&name=${encodeURIComponent(out[1].rom)}`;
     return fetch(`/api/rom/locations?src=${encodeURIComponent(src)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -269,7 +322,15 @@ export class RunData {
     this.romVanilla = j ? j.vanilla !== false : null;
     Object.assign(TYPE_LABELS, this.romTypes?.labels || {});
     // a hack's own Pokémon are named as the game names them – on the board too, not only while the game runs
-    if (this.romSpecies?.unknown && Object.keys(this.romSpecies.unknown).length) setRomSpecies(this.romSpecies);
+    setRomSpecies(this.romSpecies, true);
+    // The bridge numbers forms after the National Dex. Names are shortened in-game and aren't unique.
+    this.bridgeBases = [];
+    const forms = this.romSpecies?.boundless?.forms;
+    if (forms) {
+      for (const [id, entries] of Object.entries(forms)) {
+        for (const entry of Object.values(entries)) if (entry?.bridgeId) this.bridgeBases[entry.bridgeId] = Number(id);
+      }
+    }
   }
 
   /** A ROM hack's own Pokémon (no National Dex number): their ids (FAKEMON + the game's index), for the picker. */
@@ -320,6 +381,14 @@ export class RunData {
     return baseTypes(id, this.gen);
   }
 
+  /** Base stats of the displayed form – use this player's randomized record when available. */
+  formInfo(id, slot, form = 0) {
+    const info = (this.romSpecies?.boundless || boundless)?.forms[id]?.[form];
+    if (!info) return null;
+    const p = info.bridgeId ? this.romData[slot]?.pokemon.find((x) => x.id === info.bridgeId) : this.byId[slot]?.get(id);
+    return p || info;
+  }
+
   /** The types of `id` in form `form` when they are the form's own (see types), or null. */
   formTypes(id, slot, form) {
     // the randomizer's list names a form "<species>-<form>" (its own number, not the species')
@@ -328,7 +397,9 @@ export class RunData {
       const d = this.romData[s];
       const base = this.byId[s]?.get(id);
       if (!d || !base) continue;
-      const f = d.pokemon.find((p) => p.forme === form && p.id !== id && typeof p.name === 'string' && p.name.startsWith(`${base.name}-`));
+      const bridgeId = this.romSpecies?.boundless?.forms[id]?.[form]?.bridgeId;
+      const f = bridgeId ? d.pokemon.find((p) => p.id === bridgeId)
+        : d.pokemon.find((p) => p.forme === form && p.id !== id && typeof p.name === 'string' && p.name.startsWith(`${base.name}-`));
       if (f) return f.types.filter(Boolean).map((t) => t.toLowerCase());
       return null; // (randomized: the official form types would be wrong)
     }
@@ -406,6 +477,8 @@ export class RunData {
     const list = this.romData[slot]?.pokemon || [];
     const p = list.find((x) => x.id === id);
     if (!p || !(p.forme > 0)) return { species: id, form: 0, name: speciesName(id) };
+    const species = this.bridgeBases?.[id];
+    if (species) return { species, form: p.forme, name: speciesFormName(species, p.forme, this.gen) };
     const base = list.filter((b) => b.forme === 0 && typeof b.name === 'string' && typeof p.name === 'string' && p.name.startsWith(`${b.name}-`))
       .sort((a, b) => b.name.length - a.name.length)[0];
     if (!base) return { species: id, form: 0, name: String(p.name || speciesName(id)) };

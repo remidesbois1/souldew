@@ -9,14 +9,18 @@ export const useApp = () => useContext(Ctx);
 export { html };
 
 /** `form`: a DS Pokémon's alternate form (shared/forms.mjs) – its own sprite, else the species'. */
-export function Sprite({ id, shiny, size = 48, gen = 4, alt = '', form = 0 }) {
-  const [src, setSrc] = useState(null);
-  useEffect(() => setSrc(spriteUrl(id, { gen, shiny, form })), [id, gen, shiny, form]);
-  if (!id || !spriteUrl(id, { gen, shiny })) return html`<span class="sprite"><span style=${`display:inline-block;width:${size}px;height:${size}px`}></span></span>`;
-  // (one missing: the artwork-style one, then the species' – the form's first)
-  const chain = [...new Set([spriteUrl(id, { gen, shiny, form }), spriteUrl(id, { gen: 9, shiny, form }), spriteUrl(id, { gen, shiny }), spriteUrl(id, { gen: 9, shiny })])];
-  return html`<span class="sprite"><img class="pixel" src=${src} width=${size} height=${size} alt=${alt} loading="lazy"
-    onError=${() => { const i = chain.indexOf(src); if (i >= 0 && i + 1 < chain.length) setSrc(chain[i + 1]); }} /></span>`;
+export function Sprite({ id, shiny, size = 48, gen, alt = '', form = 0 }) {
+  const primary = spriteUrl(id, { gen, shiny, form });
+  const [fallback, setFallback] = useState(null);
+  if (!primary) return html`<span class="sprite"><span style=${`display:inline-block;width:${size}px;height:${size}px`}></span></span>`;
+  // The ROM scan can supply a new primary URL without any prop changing.
+  const src = fallback?.primary === primary ? fallback.src : primary;
+  const onError = () => {
+    const chain = [...new Set([primary, spriteUrl(id, { gen: 9, shiny, form }), spriteUrl(id, { gen, shiny }), spriteUrl(id, { gen: 9, shiny })])];
+    const next = chain[chain.indexOf(src) + 1];
+    if (next) setFallback({ primary, src: next });
+  };
+  return html`<span class="sprite"><img class="pixel" src=${src} width=${size} height=${size} alt=${alt} loading="lazy" onError=${onError} /></span>`;
 }
 
 export function Types({ types }) {

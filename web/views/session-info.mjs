@@ -165,7 +165,7 @@ function PairMon({ mon, enc, dead, gen, side, held, marks = [] }) {
   const lv = shownLevel(mon?.level) || shownLevel(enc?.level);
   const st = !dead && mon ? statusOf(mon) : '';
   return html`<div class=${`pm ${side} ${dead ? 'dead' : ''} ${boxed ? 'boxed' : ''} ${st === 'fnt' ? 'fainted' : st ? 'has-st' : ''} ${marks.includes('roulette') ? 'mm-chosen' : ''}`}>
-    <span class="mm-marks"><${Sprite} id=${species} shiny=${mon?.shiny || enc?.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marks} size=${12} />`}</span>
+    <span class="mm-marks"><${Sprite} id=${species} form=${(mon || enc)?.form} shiny=${mon?.shiny || enc?.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marks} size=${12} />`}</span>
     <div class="pm-body">
       <span class="pm-name" title=${mon?.nick || enc?.nickname || speciesName(species)}>${mon?.nick || enc?.nickname || speciesName(species)}</span>
       <div class="pm-row">
@@ -262,7 +262,7 @@ function GroupMon({ slot, name, mon, enc, dead, gen, held, marks = [] }) {
   const atHeld = !!held && !!mon && !dead && shownLevel(mon.level) >= held;
   const full = [label, st && statusLabel(st), atHeld && heldText(), ...(dead ? [] : marks.map(modeMarkLabel))].filter(Boolean).join(' · ');
   return html`<div class=${`gm ${dead ? 'dead' : ''} ${!mon ? 'boxed' : ''} ${st === 'fnt' ? 'fainted' : ''} ${atHeld ? 'held' : ''} ${!dead && marks.includes('roulette') ? 'mm-chosen' : ''}`} style=${`--acc:var(--${slot})`} title=${full} role="img" aria-label=${full}>
-    <span class="mm-marks"><${Sprite} id=${species} shiny=${mon?.shiny || enc?.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marks} size=${12} />`}</span>
+    <span class="mm-marks"><${Sprite} id=${species} form=${(mon || enc)?.form} shiny=${mon?.shiny || enc?.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marks} size=${12} />`}</span>
     <span class="gm-lv num">${shownLevel(mon?.level) || shownLevel(enc?.level) || ''}</span>
     ${st && st !== 'fnt' && html`<span class=${`pp-st gm-st ${st}`} aria-hidden="true">${statusLabel(st)}</span>`}
     ${mon?.maxHp && !dead ? html`<${HpBar} hp=${mon.hp} max=${mon.maxHp} />` : html`<span class="gm-sub">${dead ? t('routes.dead', 'dead') : t('pairs.boxedShort', 'box')}</span>`}
@@ -278,7 +278,8 @@ function GroupMon({ slot, name, mon, enc, dead, gen, held, marks = [] }) {
 /** One player's part of a group: { slot, species, nick, level, hp, maxHp, shiny, status } with status alive | fnt | boxed | dead | open | failed. */
 function memberOf(slot, mon, enc, dead) {
   const species = mon?.species || enc?.species || null;
-  const base = { slot, species, nick: species ? mon?.nick || enc?.nickname || speciesName(species) : '', level: shownLevel(mon?.level) || shownLevel(enc?.level) || null, hp: mon?.hp, maxHp: mon?.maxHp, shiny: !!(mon?.shiny || enc?.shiny) };
+  const form = (mon || enc)?.form;
+  const base = { slot, species, ...(form ? { form } : {}), nick: species ? mon?.nick || enc?.nickname || speciesFormName(species, form) : '', level: shownLevel(mon?.level) || shownLevel(enc?.level) || null, hp: mon?.hp, maxHp: mon?.maxHp, shiny: !!(mon?.shiny || enc?.shiny) };
   if (!enc && !mon) return { ...base, status: 'open' };
   if (enc?.outcome === 'missed') return { ...base, status: 'failed' };
   if (dead) return { ...base, status: 'dead' };
@@ -366,7 +367,7 @@ const Who = ({ slot, name }) => html`<span class=${`gwho who-bg-${slot}`} title=
 
 function MemberBody({ m, gen }) {
   if (!m.species) return html`<span class="gmon-sub">${m.status === 'failed' ? `✕ ${memberText(m)}` : memberText(m)}</span>`;
-  return html`<${Sprite} id=${m.species} shiny=${m.shiny} size=${32} gen=${gen} />
+  return html`<${Sprite} id=${m.species} form=${m.form} shiny=${m.shiny} size=${32} gen=${gen} />
     <span class="gmon">
       <span class="gmon-top"><b class="gmon-name">${m.nick}</b>${m.cond && html`<span class=${`pp-st ${m.cond}`} title=${statusLabel(m.cond)}>${statusLabel(m.cond)}</span>`}${m.level && html`<span class="gmon-lv num">${m.level}</span>`}</span>
       ${m.status === 'alive' && m.maxHp ? html`<${HpBar} hp=${m.hp} max=${m.maxHp} />` : html`<span class="gmon-sub">${memberText(m)}</span>`}
@@ -430,9 +431,9 @@ function TeamList({ mine, gen, compact }) {
       const dead = !!m.area && pairState(doc, m.area, ['p1']).state === 'dead';
       const st = statusOf(m);
       const over = cap && m.level > cap;
-      const name = m.nick || speciesName(m.species);
+      const name = m.nick || speciesFormName(m.species, m.form, gen);
       return html`<div class=${`tl-row ${dead ? 'dead' : ''} ${st === 'fnt' ? 'fainted' : ''}`} key=${m.key || m.species} title=${m.area ? areaName(doc, manifest, m.area) : t('board.unlinked', 'unassigned')}>
-        <span class="mm-marks"><${Sprite} id=${m.species} shiny=${m.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marksAt(m.area)} size=${12} />`}</span>
+        <span class="mm-marks"><${Sprite} id=${m.species} form=${m.form} shiny=${m.shiny} size=${32} gen=${gen} />${!dead && html`<${ModeMarks} kinds=${marksAt(m.area)} size=${12} />`}</span>
         <div class="tl-body">
           <div class="tl-top"><span class="tl-name">${name}</span>
             <span class=${`tl-lv num ${over ? 'over' : cap && m.level >= cap ? 'at' : ''}`}>${m.level ? `${t('common.lv', 'Lv')} ${m.level}` : ''}${cap ? html`<span class="tl-cap">/${cap}</span>` : ''}</span></div>
@@ -525,7 +526,7 @@ export function BattlePanel({ battle, mine, gen, game = '', isRun, collapsed = f
   // (noMoves: this game's moves can't be named with confidence – shared/live/features.mjs)
   const movesOf = (list, damaging) => (noMoves || (rt?.own && !rt.moves) ? [] : (list || []).map((id) => {
     const info = moveInfo(moves, id, moveGen);
-    return { id, info: info && rt?.moves?.[id] ? { ...info, type: rt.moves[id] } : info };
+    return { id, info: info && rt?.moves?.[id] ? { ...info, type: rt.moves[id], power: rt.movePowers?.[id] ?? info.power } : info };
   }).filter((m) => m.info && (!damaging || m.info.power > 0)));
   const foeData = foes.map((f) => ({ f, types: foeTypesOf(f), moves: movesOf(f.moves, true) }));
   // (Play together: no catch rules – only the matchup help)
@@ -714,7 +715,7 @@ function TeamCheck({ team, out, foe, typesOf, movesOf, gen, hideFoeMoves = false
       // the one that is out: highlighted like the selected slot of a party menu (named for screen readers)
       return html`<li key=${m.key || m.species} class=${`${isOut ? 'out' : ''} ${down ? 'down' : ''}`} title=${isOut ? t('battle.out', 'in battle') : undefined}>
         ${(() => {
-          const inner = html`<${Sprite} id=${m.species} shiny=${m.shiny} size=${30} gen=${gen} /><span class="bt-team-name">${monName(m)}</span>
+          const inner = html`<${Sprite} id=${m.species} form=${m.form} shiny=${m.shiny} size=${30} gen=${gen} /><span class="bt-team-name">${monName(m)}</span>
           ${isOut ? html`<span class="sr-only">(${t('battle.out', 'in battle')})</span>` : down ? html`<span class="bt-team-tag down">${t('battle.fainted', 'fainted')}</span>` : ''}`;
           // (while the reader only guesses: a button – tap the one that is out)
           return onMark && !down
@@ -838,7 +839,7 @@ export function DeathAlert({ alert, onClose }) {
     footer=${html`<${ShareButton} event=${deathEvent(doc, manifest, alert.area)} /><button class="btn danger" onClick=${onClose}>${t('death.alertOk', 'Rest in peace')}</button>`}>
     <div class="death-alert">
       <div class=${`death-mons n${slots.length}`}>
-        ${slots.map((s) => caught(st.encs[s]) && html`<div class="death-mon" style=${`--acc:var(--${s})`}><${Sprite} id=${st.encs[s].species} size=${72} gen=${gen} /><span>${st.encs[s].nickname || sp(st.encs[s])}</span></div>`)}
+        ${slots.map((s) => caught(st.encs[s]) && html`<div class="death-mon" style=${`--acc:var(--${s})`}><${Sprite} id=${st.encs[s].species} form=${st.encs[s].form} shiny=${st.encs[s].shiny} size=${72} gen=${gen} /><span>${st.encs[s].nickname || sp(st.encs[s])}</span></div>`)}
       </div>
       <p class="death-text">${text}</p>
       <p class="small muted">${areaName(doc, manifest, alert.area)}${cause ? ` · ${cause}` : ''}</p>

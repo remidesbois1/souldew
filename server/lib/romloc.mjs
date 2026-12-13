@@ -14,6 +14,8 @@ import zlib from 'node:zlib';
 import { romLocations, gen3MapTable, gen3MapHeaders, gen3RamMoved, gbMapHeaders } from '../../shared/live/romloc.mjs';
 import { romSpecies, gen3Forms, gen3ItemNames, gen3MoveNames, gen3MoveMap, gen5Species, gen5ItemNames } from '../../shared/live/romspecies.mjs';
 import { romTypes } from '../../shared/live/romtypes.mjs';
+import { boundlessInfo } from '../../shared/live/boundless.mjs';
+import { cacheSprites, spritesCached } from './romsprites.mjs';
 import { gen5BattleCode } from '../../shared/live/battle5.mjs';
 import { romCaps } from '../../shared/live/romcaps.mjs';
 import { romBosses } from '../../shared/live/bosses.mjs';
@@ -28,7 +30,7 @@ import { identifyCtr } from '../../shared/ctr.mjs';
 import { ctrZonePlaces } from '../../shared/live/ctrzones.mjs';
 import { musicIndex } from '../../shared/ctr/musicindex.mjs';
 
-const VERSION = 37; // bump when romData() / ctrData() change what they find or the shape of the result (37: Boundless Black 2's National Dex order)
+const VERSION = 38; // bump when romData() / ctrData() change their result (38: Boundless forms, moves and local sprites)
 const memo = new Map(); // ROM id → { result, failedAt? }
 /** A scan that failed is tried again after this long (a file a scanner held, a drive that slept). */
 const RETRY_FAILED_MS = (process.env.NODE_TEST_CONTEXT && Number(process.env.SLS_ROMDATA_RETRY_MS)) || 30000;
@@ -103,7 +105,7 @@ const entryOf = (o, header) => (header ? findEntry(o.addresses, { platform: head
  * minutes for a 32 MB hack, and only a scan that stops making progress is given up – ticket #52); `light` = romLight()
  * when the caller has it already.
  */
-export function romData(u8, sharedDir, { step = () => {}, light = null } = {}) {
+export function romData(u8, sharedDir, { step = () => {}, light = null, cacheDir = null } = {}) {
   const o = opts(sharedDir);
   const lit = light || romLight(u8, sharedDir);
   const vanilla = lit.vanilla;
@@ -137,6 +139,26 @@ export function romData(u8, sharedDir, { step = () => {}, light = null } = {}) {
   // changed them shows what it uses; a retail ROM reads as the app's own data
   const types = romTypes(u8, { gen3Charset: o.gen3Charset, speciesMap: species?.map ? species : null, vanillaIndex: o.gen3Index, baseTypes: o.baseTypes, moveMap: own.moves?.map || null, abilityNames: o.abilityNames });
   step();
+  if (species?.source?.order === 'a/0/9/7#3') {
+    const info = boundlessInfo(u8, species);
+    if (info) {
+      species.boundless = info;
+      if (types && info.moveData) {
+        types.moves = info.moveData.map((m) => m && types.keys[m.type]);
+        types.movePowers = info.moveData.map((m) => m?.power ?? null);
+        delete info.moveData;
+      }
+      if (cacheDir) {
+        try {
+          info.sprites = cacheSprites(u8, species, cacheDir);
+        } catch (e) {
+          // A read-only cache must not take away the party or the game's other data.
+          if (!['EACCES', 'EPERM', 'EROFS', 'ENOSPC'].includes(e.code)) throw e;
+        }
+      }
+      step();
+    }
+  }
   // an expanded engine's alternate forms are species of their own, mapped to their species by name: which of them are
   // Megas and Primal forms (shown as such – the rules go by the species) comes from the base stats romTypes found, which
   // are Alolan forms from their types (3.2.2: Run & Bun and Unbound name them like the species – an Alolan Sandshrew read
@@ -407,13 +429,14 @@ export async function romDataFor(src, { sharedDir, cacheDir, timeoutMs = TIMEOUT
     return none;
   }
   const known = memo.get(id);
-  if (known && !(known.failedAt && Date.now() - known.failedAt > RETRY_FAILED_MS)) return known.result;
+  if (known && !(known.failedAt && Date.now() - known.failedAt > RETRY_FAILED_MS)
+    && spritesCached(cacheDir, known.result.species?.boundless?.sprites)) return known.result;
   const hash = createHash('sha1').update(`${VERSION}|${id}`).digest('hex');
   const cached = cacheDir && join(cacheDir, 'romloc', `${hash}.json`);
   if (cached && existsSync(cached)) {
     try {
       const v = JSON.parse(readFileSync(cached, 'utf8'));
-      if (v.version === VERSION) {
+      if (v.version === VERSION && spritesCached(cacheDir, v.species?.boundless?.sprites)) {
         const r = fromRomCache(v);
         memo.set(id, { result: r });
         return r;
@@ -423,7 +446,7 @@ export async function romDataFor(src, { sharedDir, cacheDir, timeoutMs = TIMEOUT
     }
   }
   if (pending.has(id)) return pending.get(id);
-  const p = runJob({ ...msg, sharedDir }, timeoutMs).then((result) => {
+  const p = runJob({ ...msg, sharedDir, cacheDir }, timeoutMs).then((result) => {
     const r = fromRomCache(result || {});
     memo.set(id, { result: r });
     if (cached) {

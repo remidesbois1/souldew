@@ -13,7 +13,7 @@ import { preparePatchedRom } from './roms.mjs';
 
 const u8 = (b) => new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
 
-parentPort.on('message', ({ id, sharedDir, file, lib, patched, bytes }) => {
+parentPort.on('message', ({ id, sharedDir, cacheDir, file, lib, patched, bytes }) => {
   try {
     // (node --test only: a scan that takes a while – the server must answer other requests meanwhile)
     const delay = (process.env.NODE_TEST_CONTEXT && Number(process.env.SLS_ROMDATA_TEST_DELAY_MS)) || 0;
@@ -36,7 +36,7 @@ parentPort.on('message', ({ id, sharedDir, file, lib, patched, bytes }) => {
       if (stepDelay > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, stepDelay);
       parentPort.postMessage({ id, step: true });
     };
-    parentPort.postMessage({ id, result: romData(rom, sharedDir, { step, light }) });
+    parentPort.postMessage({ id, result: romData(rom, sharedDir, { step, light, cacheDir }) });
   } catch (e) {
     parentPort.postMessage({ id, error: String(e?.message || e) });
   }

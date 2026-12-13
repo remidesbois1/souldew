@@ -13,7 +13,7 @@ import { html, render, useState, useEffect, useRef, useMemo } from '/vendor/htm-
 import { Ctx, Led, useApp } from './lib/ui.mjs';
 import { t, setLang, guessLang, currentLang } from './lib/i18n.mjs';
 import { THEME_IDS } from './lib/theme.mjs';
-import { loadData, RunData, setRomTypes } from './lib/data.mjs';
+import { loadData, RunData, setRomSpecies, setRomTypes } from './lib/data.mjs';
 import { loadLocationTables, rules as getRules, slotsOf, isNuzlocke, isTogether, players as getPlayers, othersOf, genOfRun, live as liveOf } from './lib/run.mjs';
 import { OVERVIEW_CHANNEL, MirrorDoc, askAppWindow } from './lib/overview.mjs';
 import { RunStrip, LinkedPairs, GroupTrack, BattlePanel, useBattlePanelPrefs } from './views/session-info.mjs';
@@ -98,6 +98,7 @@ function Overview() {
         if (!alive) return;
         applyLook(m.look);
         setRomTypes(m.romTypes || null);
+        setRomSpecies(m.boundless ? { boundless: m.boundless } : null);
         setEnded(false);
         setLive(m.live || null);
         if (m.runId && m.manifest && m.entries) {
@@ -107,6 +108,7 @@ function Overview() {
           setRun({ doc, manifest: m.manifest, runData: runDataOf(m.runData), me: m.me });
         } else {
           docRef.current = null;
+          setRomSpecies(null, true);
           setRun(null);
         }
         setDocVersion((v) => v + 1);

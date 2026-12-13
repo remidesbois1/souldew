@@ -2,7 +2,7 @@ import { html, render, useState, useEffect, useRef, useCallback, useMemo, useErr
 import { api, events } from './lib/api.mjs';
 import { serverErrorText } from './lib/errors.mjs';
 import { RunDoc } from './lib/doc.mjs';
-import { loadData, RunData, speciesName } from './lib/data.mjs';
+import { loadData, RunData, speciesName, setRomSpecies } from './lib/data.mjs';
 import { SyncLink, PARTNER_TTL } from './lib/sync.mjs';
 import { setLang, guessLang, t, onLangChange } from './lib/i18n.mjs';
 import { applyTheme, applyStoredTheme } from './lib/theme.mjs';
@@ -609,6 +609,7 @@ function App() {
   useEffect(() => { announceGame(doc, manifest, me); }, [doc, manifest, me]);
   useEffect(() => {
     // Drop everything of the previous run before loading the next one.
+    setRomSpecies(null, true);
     setDoc(null);
     setManifest(null);
     setMissingRun(null);

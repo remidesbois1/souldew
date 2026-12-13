@@ -492,14 +492,14 @@ export function ndsOverlays(rom) {
   return out;
 }
 
-function dsPersonal(rom, gen, files, code, more = 0) {
+function dsPersonal(rom, gen, files, code, sp) {
   const path = gen === 5 ? 'a/0/1/6' : /^IP[KG]$/.test(code) ? 'a/0/0/2' : (files.find((f) => /^poketool\/personal(_\w+)?\/pl_personal\.narc$/.test(f.path)) || files.find((f) => /^poketool\/personal(_\w+)?\/personal\.narc$/.test(f.path)))?.path;
   const narc = path ? ndsFile(rom, path, files) : null;
   if (!narc) return null;
   const parts = parseNarc(narc);
   // (`more`: a Gen 5 hack with species of its own past 649 – romspecies.mjs gen5Species `count` – keeps their entries
   // right after them, its forms after those)
-  const count = gen === 5 ? Math.max(649, Math.min(more, parts.length - 1)) : 493;
+  const count = gen === 5 ? Math.max(649, Math.min(sp?.count || 0, parts.length - 1)) : 493;
   if (parts.length < count) return null;
   const out = [];
   const rates = [];
@@ -507,7 +507,7 @@ function dsPersonal(rom, gen, files, code, more = 0) {
     out[i] = parts[i]?.length > 8 ? [parts[i][6], parts[i][7]] : null;
     rates[i] = out[i] ? parts[i][8] : 0; // (PKHeX PersonalInfo4/5: CatchRate at 0x08)
   }
-  return { path, types: out, rates, forms: gen === 5 ? personalForms(parts, count) : [] };
+  return { path, types: out, rates, forms: gen === 5 ? personalForms(parts, count, sp?.source?.order ? sp.map : null) : [] };
 }
 
 /** dsPersonal()'s lists re-keyed by `national(i)` (a hack's own species numbers → the National Dex's; 0: left out). */
@@ -531,14 +531,16 @@ function byNational(p, national) {
  * (PKHeX PersonalInfo5). Rotom's appliances, Wormadam's cloaks, Shaymin's Sky Forme … with the ROM's types (a
  * randomizer's or a hack's). → [species] = [null, [type1, type2] of form 1, …] (the game's type ids).
  */
-export function personalForms(parts, count) {
+export function personalForms(parts, count, order = null) {
   const forms = [];
   for (let i = 1; i <= count; i++) {
     const e = parts[i];
     if (!e || e.length <= 0x20) continue;
     const first = e[0x1c] | (e[0x1d] << 8);
     const n = e[0x20];
-    if (n < 2 || first <= count || first + n - 2 >= parts.length) continue;
+    // Boundless keeps the original B2 forms (e.g. Rotom at 692) in the gap before the added species.
+    if (n < 2 || first <= 649 || first + n - 2 >= parts.length) continue;
+    if (first <= count && (!order || order.slice(first, first + n - 1).some(Boolean))) continue;
     forms[i] = [null];
     for (let k = 1; k < n; k++) forms[i][k] = parts[first + k - 1]?.length > 8 ? [parts[first + k - 1][6], parts[first + k - 1][7]] : null;
   }
@@ -732,7 +734,7 @@ function dsTypes(rom, opts = {}) {
   // a Gen 5 hack with Pokémon past 649 (romspecies.mjs gen5Species: `map` by their names): their entries by the
   // National Dex numbers the map gives – the others keep theirs
   const sp = gen === 5 && opts.speciesMap?.gen === 5 && opts.speciesMap.map ? opts.speciesMap : null;
-  const p0 = dsPersonal(rom, gen, files, code, sp ? sp.count : 0);
+  const p0 = dsPersonal(rom, gen, files, code, sp);
   if (!p0) return null;
   const p = sp ? byNational(p0, (i) => (i <= 649 ? i : sp.map[i] || (sp.unknown?.[i] ? (opts.fakemon || 20000) + i : 0))) : p0;
   const names = gen === 5 ? TYPES5 : TYPES34;
