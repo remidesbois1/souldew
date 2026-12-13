@@ -27,7 +27,33 @@ function tables(rom) {
   const archive = (path) => parseNarc(ndsFile(rom, path, files));
   return { personal: archive('a/0/1/6'), wild: archive('a/1/2/7'), trainers: archive('a/0/9/1'), parties: archive('a/0/9/2'),
     evos: archive('a/0/1/9'), learnsets: archive('a/0/1/8'), moves: archive('a/0/2/1'), text: archive('a/0/0/2'),
-    scripts: archive('a/0/5/6'), areas: archive('a/1/7/6') };
+    scripts: archive('a/0/5/6'), areas: archive('a/1/7/6'), starterText: archive('a/0/0/3')[169] };
+}
+
+// gen5Messages deliberately drops strings with variables. Keep the starter name and formatting codes here
+// so we also catch accidental changes to either side of the type label.
+function starterLabel(bank, slot) {
+  const section = bank.readUInt32LE(12);
+  const entry = section + 4 + (37 - slot) * 8;
+  const start = section + bank.readUInt32LE(entry);
+  const words = new Array(bank.readUInt16LE(entry + 4));
+  let key = bank.readUInt16LE(start + 2 * (words.length - 1)) ^ 0xffff;
+  for (let i = words.length - 1; i >= 0; i--) {
+    words[i] = bank.readUInt16LE(start + 2 * i) ^ key;
+    key = ((key >>> 3) | (key << 13)) & 0xffff;
+  }
+  return String.fromCharCode(...words);
+}
+
+function checkStarterTypes(map, data, original, out) {
+  const types = gen5Messages(out.text[398]);
+  for (const [slot, id] of data.starters.entries()) {
+    const before = starterLabel(original.starterText, slot);
+    const oldType = types[original.personal[[495, 498, 501][slot]][6]];
+    const newType = types[out.personal[map.indexOf(id)][6]];
+    assert.ok(before.includes(oldType));
+    assert.equal(starterLabel(out.starterText, slot), before.replace(oldType, newType), `starter ${slot + 1}: ${newType}`);
+  }
 }
 
 const tweaks = ['FASTEST_TEXT', 'NATIONAL_DEX_AT_START', 'RUN_WITHOUT_RUNNING_SHOES', 'FORCE_CHALLENGE_MODE',
@@ -79,6 +105,7 @@ function checkBoundless(rom, data, original, preset) {
   const { map } = gen5Species(rom);
   const out = tables(rom);
   const abilities = gen5Messages(out.text[374]);
+  checkStarterTypes(map, data, original, out);
   assert.equal(new Set(map.filter(Boolean)).size, 1025);
   assert.equal(out.personal.length, original.personal.length);
   assert.deepEqual(out.personal.slice(650, 685), original.personal.slice(650, 685), 'no rolls into Pokéstar props');
@@ -184,6 +211,15 @@ test('Boundless Black 2: inspect and rebuild the six presets, with Black 2 as co
         if (e.details) t.diagnostic([e.details.stdout, e.details.stderr].filter(Boolean).join('\n'));
         throw e;
       } finally { rmSync(dest, { force: true }); }
+    });
+    if (original) await t.test('Random types update the selection screen even with the original starters', async () => {
+      const values = buildValues({ ...DEFAULT_VALUES, typesMod: 'COMPLETELY_RANDOM' }, 5);
+      writeFileSync(props, toProperties(values));
+      await runBridge(['randomize', file, dest, props, '424242', join(temp, 'log.txt'), json]);
+      const rom = readFileSync(dest);
+      const data = JSON.parse(readFileSync(json));
+      assert.deepEqual(data.starters, [495, 498, 501]);
+      checkStarterTypes(gen5Species(rom).map, data, original, tables(rom));
     });
     if (original) await t.test('All Black 2 tweaks together, without moving existing event scripts', async () => {
       const values = buildValues({ ...DEFAULT_VALUES, '@miscTweaks': info.miscTweaks, wildLevelsModified: true, wildLevelModifier: 10 }, 5);

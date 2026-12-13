@@ -113,6 +113,7 @@ final class BoundlessRomHandler extends SoulLinkBridge.SafeGen5RomHandler {
     @Override protected void savingROM() {
         tweaks.extraEvolution();
         dex.save();
+        encounters.updateStarterTypes();
         moveData.saveMoves();
         try {
             if (programChanged) writeARM9(arm9);

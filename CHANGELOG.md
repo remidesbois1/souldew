@@ -7,7 +7,8 @@
 - **Boundless Black 2 v1.0.8:** choose a randomizer preset in New Nuzlocke or New SoulLink. The randomizer and
   tracker both use the game's own National Dex order, including Pokémon added after Black 2. All nine Black 2
   tweaks are available. The Pokédex map follows randomized encounters, and static encounters include Kyurem's
-  two fusions and the extra egg choices.
+  two fusions and the extra egg choices. The starter selection shows each Pokémon’s actual primary type,
+  even when only types are randomized.
 
 ## 3.3.2
 

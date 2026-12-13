@@ -32,7 +32,8 @@ final class BoundlessEncounters {
 
     private static final String SCRIPTS = "a/0/5/6", WILD = "a/1/2/7", MAP_TABLE = "a/0/1/2", POKEGRA = "a/0/0/4",
         STARTER_GFX = "a/2/0/2", GROTTOES = "a/2/7/3", TRADES = "a/1/6/3", STORY = "a/0/0/3";
-    private static final int MAP_NAMES_BANK = 109, TRADE_TEXT_BANK = 37, STARTER_TEXT_BANK = 169, STARTER_TEXT_FIRST = 37;
+    private static final int MAP_NAMES_BANK = 109, TRADE_TEXT_BANK = 37, TYPE_NAMES_BANK = 398;
+    private static final int STARTER_TEXT_BANK = 169, STARTER_TEXT_FIRST = 37;
     private static final int STARTER_SCRIPT = 854, STARTER_CRY_OVERLAY = 316;
     private static final byte[] STARTER_CRY_PREFIX = {0x08, 0x0A, 0x07, 0x00, 0x00, 0x08, 0x00, 0x00};
 
@@ -268,12 +269,10 @@ final class BoundlessEncounters {
     boolean setStarters(List<Pokemon> starters) {
         int[][] offs = starterOffsets();
         if (offs == null || starters == null || starters.size() != 3) return false;
-        Pokemon[] pk = new Pokemon[3];
         int[] raw = new int[3];
         for (int i = 0; i < 3; i++) {
             if (starters.get(i) == null) return false;
-            pk[i] = base(starters.get(i));
-            raw[i] = h.raw(pk[i]);
+            raw[i] = h.raw(starters.get(i));
             if (!ok(raw[i])) return false;
         }
         // the selection screen's pictures first: nothing is written when a starter has none
@@ -305,7 +304,6 @@ final class BoundlessEncounters {
         h.dirty(STARTER_GFX);
         // NDSY9Entry recompresses the overlay on save; the starter screen needs the compressed layout.
         patchCries(old, raw);
-        starterTypeText(pk);
         return true;
     }
 
@@ -346,27 +344,28 @@ final class BoundlessEncounters {
         return -1;
     }
 
-    /** "The Grass-type Pokémon" on the pedestals follows the new starters' types (their names are in the text as a variable). */
-    private void starterTypeText(Pokemon[] pk) {
-        final Pattern type = Pattern.compile("(The )[A-Za-z]+(-type Pok)");
-        rewriteStory(STARTER_TEXT_BANK, new Function<List<String>, Boolean>() {
-            public Boolean apply(List<String> strings) {
-                boolean changed = false;
-                for (int i = 0; i < 3; i++) {
-                    int at = STARTER_TEXT_FIRST - i;
-                    if (at >= strings.size() || pk[i].primaryType == null) continue;
-                    Matcher m = type.matcher(strings.get(at));
-                    if (m.find()) {
-                        String s = strings.get(at).substring(0, m.start()) + m.group(1) + pk[i].primaryType.camelCase()
-                            + m.group(2) + strings.get(at).substring(m.end());
-                        if (!s.equals(strings.get(at))) {
-                            strings.set(at, s);
-                            changed = true;
-                        }
+    /** The name is a variable, but the type is literal. Use the final personal records even when only types changed. */
+    void updateStarterTypes() {
+        List<Pokemon> starters = getStarters();
+        List<String> types = h.text(TYPE_NAMES_BANK);
+        List<byte[]> personal = h.narc(BoundlessDex.PERSONAL).files;
+        rewriteStory(STARTER_TEXT_BANK, strings -> {
+            boolean changed = false;
+            for (int i = 0; i < starters.size(); i++) {
+                int at = STARTER_TEXT_FIRST - i;
+                if (at >= strings.size()) continue;
+                String label = strings.get(at);
+                String actual = types.get(personal.get(h.raw(starters.get(i)))[6] & 0xFF);
+                for (String type : types) {
+                    if (type.isEmpty() || !label.contains(type)) continue;
+                    if (!type.equals(actual)) {
+                        strings.set(at, label.replace(type, actual));
+                        changed = true;
                     }
+                    break;
                 }
-                return changed;
             }
+            return changed;
         });
     }
 
