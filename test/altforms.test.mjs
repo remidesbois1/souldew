@@ -359,6 +359,12 @@ test('shown: sprites, types and names of the forms; the Showdown export; the spe
   const sd = (species, form, gen = 7) => showdownSet({ species, form, level: 50 }, gen, N).split('\n')[0];
   assert.deepEqual([sd(6, 2), sd(6, 1), sd(150, 2), sd(3, 1), sd(382, 1), sd(37, 1), sd(718, 4), sd(718, 2), sd(746, 1), sd(778, 1), sd(681, 1), sd(774, 0), sd(774, 8), sd(6, 2, 3)],
     ['Charizard-Mega-Y', 'Charizard-Mega-X', 'Mewtwo-Mega-Y', 'Venusaur-Mega', 'Kyogre-Primal', 'Vulpix-Alola', 'Zygarde-Complete', 'Zygarde-10%', 'Wishiwashi-School', 'Mimikyu-Busted', 'Aegislash-Blade', 'Minior-Meteor', 'Minior', 'Charizard-Mega-Y']);
+  // Boundless Black 2 numbers forms its own way (Slowbro: 1 Galar, 2 Mega): its own entry names them
+  const own = { 80: { 1: { kind: 'galar' }, 2: { kind: 'mega' } }, 6: { 3: { kind: 'gmax' } }, 493: { 10: { kind: null, type: 'water' } }, 666: { 3: { kind: null, name: 'Motif Fantaisie' } }, 128: { 1: { kind: 'paldea' } } };
+  const B = { ...N, form: (m) => own[m.species]?.[m.form] || null };
+  const bd = (species, form) => showdownSet({ species, form, level: 50 }, 5, B).split('\n')[0];
+  assert.deepEqual([bd(80, 1), bd(80, 2), bd(6, 3), bd(493, 10), bd(666, 3), bd(128, 1)],
+    ['Slowbro-Galar', 'Slowbro-Mega', 'Charizard-Gmax', 'Arceus-Water', 'Vivillon', 'Tauros-Paldea-Combat']);
 });
 
 test('the stream API: the species with its form number (sprites and name the species\' – the overlay and Pokélink show the species)', () => {

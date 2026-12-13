@@ -34,6 +34,12 @@ const bst = (s) => s.reduce((a, b) => a + b, 0);
 const nulls = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, null]));
 const SPECIAL = {
   25: nulls(14), // Pikachu: cosplay and caps (its 15th form: Gigantamax)
+  649: { 1: 'douse', 2: 'shock', 3: 'burn', 4: 'chill' }, // (the game calls all four "Genesect Form")
+  681: { 1: 'blade' },
+  778: { 1: 'busted' },
+  845: { 1: 'gulping', 2: 'gorging' },
+  875: { 1: 'noice' },
+  877: { 1: 'hangry' },
   52: { 1: 'alola', 2: 'galar' },
   128: { 1: 'paldea', 2: 'paldeaBlaze', 3: 'paldeaAqua' },
   382: { 1: 'primal' },
@@ -65,7 +71,7 @@ const SPECIAL = {
 };
 // species whose Megas are named by letter (every other Mega is 'mega')
 const MEGA_LETTERS = { 26: ['megaX', 'megaY'], 359: ['mega', 'megaZ'], 445: ['mega', 'megaZ'], 448: ['mega', 'megaZ'] };
-const BATTLE_ONLY = /^(mega|gmax|primal)/;
+const BATTLE_ONLY = /^(mega|gmax|primal|crowned)/;
 // a move record's byte 2
 const MOVE_CLASSES = ['status', 'physical', 'special'];
 // the Gigantamax forms: species → form numbers
@@ -83,6 +89,106 @@ const REGIONAL = {
 };
 const REGION_OF = {};
 for (const [kind, list] of Object.entries(REGIONAL)) for (const n of list) REGION_OF[n] = kind;
+
+/**
+ * The hack's table of the forms an item turns a Pokémon into in battle – Megas (by their Mega Stone), its Gigantamax
+ * forms ("… G" stones), Primal Kyogre and Groudon, Crowned Zacian and Zamazenta. Found in v1.0.8 in its battle code
+ * module a/0/6/5 file 845 ("SCN1"), 135 records of 18 bytes: species (the game's number) +0, item +2 (0: none – Mega
+ * Rayquaza needs Dragon Ascent instead, a move number at +12), weight in 0.1 kg +4, ability +6, the form it changes from
+ * +8, the form +9, 8 bytes of further conditions. It is looked for (the
+ * longest run of such records in a/0/6/5), not taken from that place. → Map `${species}.${form}` → { item, ability,
+ * from } or null.
+ */
+function formChanges(narc, personal, abilityCount) {
+  if (!narc) return null;
+  const S = 18;
+  const u16 = (d, o) => d[o] | (d[o + 1] << 8);
+  const ok = (d, o) => {
+    if (o + S > d.length) return false;
+    const species = u16(d, o), form = d[o + 9];
+    const p = personal[species];
+    // a real form of that Pokémon, an ability the game has, a form it changes from that it has too
+    return species >= 1 && species <= 1085 && p?.length === 76 && form >= 1 && form < p[32] && d[o + 8] < p[32] && d[o + 8] !== form
+      && u16(d, o + 6) >= 1 && u16(d, o + 6) < abilityCount;
+  };
+  let best = null;
+  for (const d of parseNarc(narc)) {
+    if (d.length < S * 32 || d.length > 0x40000) continue;
+    for (let at = 0; at + S <= d.length; at += 2) {
+      let n = 0;
+      while (ok(d, at + n * S)) n++;
+      if (n >= 32 && (!best || n > best.n)) best = { d, at, n };
+    }
+  }
+  if (!best) return null;
+  const out = new Map();
+  for (let i = 0; i < best.n; i++) {
+    const o = best.at + i * S;
+    out.set(`${u16(best.d, o)}.${best.d[o + 9]}`, { item: u16(best.d, o + 2), ability: u16(best.d, o + 6), from: best.d[o + 8] });
+  }
+  return out;
+}
+
+const ARCEUS = 493, UNOWN = 201, SHAYMIN = 492;
+// Black 2's type order (the personal data's numbers; Arceus' forms 1–17 follow it)
+const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy'];
+const nameOf = (names, raw, k) => (names?.get(`${raw}.${k}`) ? { name: names.get(`${raw}.${k}`) } : {});
+
+/**
+ * The forms' names in the game's own text (bank 450 of a/0/0/2, the game's language – "Forme d'Alola", "Motif
+ * Floraison", "Pikachu Rockeur" …), as found in v1.0.8:
+ * - Black 2's forms (the species with a form-sprite index, personal +0x1E) at 650 + that index + form – 16 further from
+ *   Basculin on (the 16 entries of Arceus' types sit after Shaymin's, all "Arceus Form": not used);
+ * - Unown's letters (its entries all say the same): B–Z, !, ?;
+ * - the hack's forms are the last entries, one per form its Pokédex lists (a/0/9/7 file 6: species | form << 11) in the
+ *   order of their personal records – Megas, Gigantamax and battle forms (Aegislash's Blade Forme …) have none.
+ * The hack's part only counts when it fills the bank exactly to its end. → Map `${species}.${form}` → name, or null.
+ */
+function formNames(text, personal, dexNarc) {
+  if (!text || !dexNarc) return null;
+  const out = new Map();
+  const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+  const sOf = (raw) => u16(personal[raw], 0x1e);
+  // Black 2's forms by their form-sprite index: how many each has there (the gap to the next species' index)
+  const vanilla = [];
+  for (let raw = 1; raw <= 649; raw++) {
+    const p = personal[raw];
+    if (p[32] > 1 && (sOf(raw) || !u16(p, 0x1c))) vanilla.push({ raw, s: sOf(raw), count: p[32] });
+  }
+  vanilla.sort((a, b) => a.s - b.s);
+  const covered = new Map();
+  vanilla.forEach(({ raw, s, count }, i) => {
+    const n = Math.min(count - 1, i + 1 < vanilla.length ? vanilla[i + 1].s - s : count - 1);
+    covered.set(raw, n);
+    for (let k = 1; k <= n; k++) {
+      const name = raw === UNOWN ? (k <= 25 ? String.fromCharCode(65 + k) : k === 26 ? '!' : '?') : text[650 + s + k + (s > sOf(SHAYMIN) ? 16 : 0)];
+      if (name?.trim()) out.set(`${raw}.${k}`, name.trim());
+    }
+  });
+  // the hack's forms
+  const dexFile = parseNarc(dexNarc)[6];
+  if (!dexFile) return out;
+  const inDex = new Set();
+  for (let i = 0; i + 1 < dexFile.length; i += 2) {
+    const v = u16(dexFile, i);
+    if (v >> 11) inDex.add(`${v & 0x7ff}.${v >> 11}`);
+  }
+  const recs = [];
+  for (let raw = 1; raw <= 1085; raw++) {
+    if (raw > 649 && raw < 710) continue;
+    const p = personal[raw], first = u16(p, 0x1c);
+    if (!first || p[32] < 2 || first <= 1085) continue;
+    for (let k = 1; k < p[32]; k++) {
+      if (k <= (covered.get(raw) || 0) || (raw === ARCEUS && k <= 16) || !inDex.has(`${raw}.${k}`)) continue;
+      recs.push({ rec: first + k - 1, key: `${raw}.${k}` });
+    }
+  }
+  recs.sort((a, b) => a.rec - b.rec);
+  const start = text.length - recs.length;
+  if (start < 1086 || recs.some((r, i) => !text[start + i]?.trim())) return out;
+  recs.forEach((r, i) => out.set(r.key, text[start + i].trim()));
+  return out;
+}
 
 /** The text of bank `bank` of a/0/0/2 (null: no such bank). */
 const bank = (banks, i) => (banks[i] ? gen5Messages(banks[i]) : null);
@@ -130,6 +236,8 @@ export function boundlessInfo(rom, species, opts = {}) {
     if (!speciesText || speciesText.length !== 1086 || !moves || moves.length !== moveFiles.length || moves.length < 600 || !abilities) return null;
     if (personal.length < 1086) return null;
     const lists = opts.dexNames?.filter(Array.isArray) || [];
+    const changes = formChanges(ndsFile(rom, 'a/0/6/5', files), personal, abilities.length);
+    const formText = formNames(bank(banks, 450), personal, ndsFile(rom, 'a/0/9/7', files));
 
     const raw = [0];
     for (let r = 1; r < map.length; r++) if (map[r] > 0 && map[r] <= COUNT) raw[map[r]] = r;
@@ -151,7 +259,12 @@ export function boundlessInfo(rom, species, opts = {}) {
       const out = (forms[n] = { 0: { kind: null, stats: baseStats, abilities: abil(base) } });
       const first = base[28] | (base[29] << 8);
       const count = base[32];
-      if (!first || count < 2) continue;
+      if (count < 2) continue;
+      if (!first) {
+        // forms that only look different and have no record of their own (Unown, Burmy, Deerling, Genesect …)
+        for (let k = 1; k < count; k++) out[k] = { kind: SPECIAL[n]?.[k] ?? null, stats: baseStats, abilities: abil(base), ...nameOf(formText, raw[n], k) };
+        continue;
+      }
       const letters = megaXY(n) ? ['megaX', 'megaY', 'megaZ'] : MEGA_LETTERS[n] || null;
       let megas = 0;
       for (let k = 1; k < count; k++) {
@@ -168,11 +281,16 @@ export function boundlessInfo(rom, species, opts = {}) {
           else if (bst(s) >= bst(baseStats) + 30) kind = letters ? letters[megas++] ?? null : 'mega';
           else kind = null;
         }
-        // A Mega's (Gigantamax, Primal) record repeats its species' abilities: the hack gives it its own one in battle
-        // only (Mega Charizard X: Tough Claws), which the live reader reads there – the record's would be wrong ones.
+        // A Mega's (Gigantamax, Primal, Crowned) record repeats its species' abilities: its own one – Mega Charizard X's
+        // Tough Claws – is in the hack's form-change table (formChanges); without that table it stays unknown (null)
+        // rather than the record's wrong ones.
         const a = abil(b);
+        const change = changes?.get(`${raw[n]}.${k}`);
         const copied = BATTLE_ONLY.test(kind || '') && a.every((v, i) => v === out[0].abilities[i]);
-        out[k] = { kind, stats: s, abilities: copied ? null : a, bridgeId: bridge++ };
+        out[k] = {
+          kind, stats: s, abilities: change ? [change.ability] : copied ? null : a, bridgeId: bridge++,
+          ...(n === ARCEUS && k <= 17 ? { type: TYPES[k] } : nameOf(formText, raw[n], k)),
+        };
       }
     }
     return { names, moves, abilities, moveData, forms };

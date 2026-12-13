@@ -3044,7 +3044,7 @@
    "baseCrc32": "D4427FD1",
    "system": "nds",
    "patchFormat": "xdelta",
-   "latestVersion": "1.0.8",
+   "latestVersion": "1.1.0",
    "descriptionEn": "A Black 2 hack with all 1,025 Pokémon, Mega Evolution, regional forms and Johto as a second region.",
    "descriptionDe": "Ein Schwarz-2-Hack mit allen 1.025 Pokémon, Mega-Entwicklung, regionalen Formen und Johto als zweiter Region.",
    "features": [
@@ -3056,7 +3056,7 @@
    "difficulty": "hard",
    "nuzlockeFriendly": true,
    "uprCompatible": "yes",
-   "uprNote": "Boundless Black 2 v1.0.8 (IMWE): all six presets and nine Black 2 tweaks, with the hack's 1,025 Pokémon.",
+   "uprNote": "Boundless Black 2 v1.0.8 and v1.1.0 (IMWE): all six presets and nine Black 2 tweaks, with the hack's 1,025 Pokémon.",
    "color": "#3A3550",
    "live": "partial",
    "liveNote": "bb2",

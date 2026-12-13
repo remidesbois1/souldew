@@ -9,7 +9,7 @@ oldest gives every generation's values (Bite: Normal in Gen 1, Dark from Gen 2 â
 import csv, json, os, sys
 
 CSV, OUT = sys.argv[1], sys.argv[2]
-MAX_MOVE = 742  # Gen 7 (Ultra Sun/Ultra Moon, Let's Go)
+MAX_MOVE = 920  # Generation 9 and Legends: Z-A (Boundless Black 2 uses them up to 919)
 GENS = range(1, 8)
 
 

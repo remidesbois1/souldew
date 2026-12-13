@@ -84,6 +84,16 @@ export function formLabel(kind) {
     case 'galar': return t('form.galar', 'Galarian form');
     case 'hisui': return t('form.hisui', 'Hisuian form');
     case 'paldea': return t('form.paldea', 'Paldean form');
+    case 'douse': return t('form.douse', 'Douse Drive');
+    case 'shock': return t('form.shock', 'Shock Drive');
+    case 'burn': return t('form.burn', 'Burn Drive');
+    case 'chill': return t('form.chill', 'Chill Drive');
+    case 'blade': return t('form.blade', 'Blade Forme');
+    case 'busted': return t('form.busted', 'Busted Form');
+    case 'gulping': return t('form.gulping', 'Gulping Form');
+    case 'gorging': return t('form.gorging', 'Gorging Form');
+    case 'noice': return t('form.noice', 'Noice Face');
+    case 'hangry': return t('form.hangry', 'Hangry Mode');
     case 'megaZ': return t('form.megaZ', 'Mega Z');
     case 'gmax': return t('form.gmax', 'Gigantamax');
     case 'paldeaBlaze': return t('form.paldeaBlaze', 'Blaze Breed');
@@ -126,7 +136,8 @@ export function formLabel(kind) {
 export function speciesFormName(id, form = 0, gen = 7, lang) {
   const name = speciesName(id, lang);
   const own = boundless?.forms[id]?.[form];
-  const label = form && id < FAKEMON ? (own ? formLabel(own.kind) || t('form.number', 'Form {n}', { n: form }) : formLabel(formKind(id, form, gen))) : '';
+  // (Boundless: the app's own name for a kind of form, else Arceus' type, else the game's own name – "Motif Floraison")
+  const label = form && id < FAKEMON ? (own ? formLabel(own.kind) || (own.type && typeLabel(own.type)) || own.name || t('form.number', 'Form {n}', { n: form }) : formLabel(formKind(id, form, gen))) : '';
   return label && name ? t('form.named', '{name} ({form})', { name, form: label }) : name;
 }
 
@@ -177,6 +188,22 @@ export function itemName(id, gen, lang = currentLang()) {
   const key = Number.isInteger(id) && id > 0 && gen >= 3 && gen <= 7 ? items?.[`gen${gen}`]?.[id] : null;
   return key ? items.names?.[lang]?.[key] || items.names?.en?.[key] || '' : '';
 }
+
+let itemKeys = null;
+const itemNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+/** An item's PokeAPI identifier by its name in any of the app's languages (a ROM hack's own item text) – null when none. */
+export function itemKeyByName(name) {
+  const names = P?.items?.names;
+  if (!name || !names) return null;
+  if (!itemKeys) {
+    itemKeys = new Map();
+    for (const list of Object.values(names)) for (const [key, v] of Object.entries(list)) if (v && !itemKeys.has(itemNorm(v))) itemKeys.set(itemNorm(v), key);
+  }
+  return itemKeys.get(itemNorm(name)) || null;
+}
+
+/** Boundless Black 2's own entry for a Pokémon's form (shared/live/boundless.mjs: kind, type, name …) or null. */
+export const boundlessForm = (id, form) => boundless?.forms[id]?.[form] || null;
 
 /** An item's name by its PokeAPI identifier ('master-ball') in the app's language – '' when unknown. */
 export function itemNameByKey(key, lang = currentLang()) {

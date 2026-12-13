@@ -13,7 +13,9 @@
 //   species' index (Genesect, the last: all its forms).
 // - Every other form follows from group 1129 on, in the order of its personal record (+0x1C first, +0x20 count) – but
 //   not the forms Black 2's scheme already draws (Basculin's Blue-Striped, Darmanitan's Zen Mode) and not Arceus'
-//   16 types of Black 2 (his palettes come from elsewhere); Arceus' Fairy form, the 17th, has a group.
+//   16 types of Black 2; Arceus' Fairy form, the 17th, has a group.
+// - Arceus' 16 types are his own picture with a palette of theirs: Black 2's 32 palettes right before the hack's first
+//   added group (file 15033 on: Fighting … Dark, each normal then shiny).
 // Checked: every group of the real ROM is assigned exactly once (all 307 after 1129), and the pictures were compared
 // by eye with the forms they are assigned to. A ROM that doesn't fit this gives no forms (base sprites only), or none.
 import { listNdsFiles, ndsFile, parseNarc } from '../../shared/nds.mjs';
@@ -22,7 +24,7 @@ import { lz11 } from '../../shared/live/ctrzones.mjs';
 const SIDE = 96;
 const BLOCKS = [[0, 0, 64, 64], [64, 0, 32, 64], [0, 64, 64, 32], [64, 64, 32, 32]];
 const PICTURE = 0x30 + SIDE * SIDE / 2;
-const FIRST_ADDED_GROUP = 1129, ADDED_RECORDS = 1222, VANILLA_FORMS = 684, ARCEUS = 493;
+const FIRST_ADDED_GROUP = 1129, ADDED_RECORDS = 1222, VANILLA_FORMS = 684, ARCEUS = 493, ARCEUS_TYPES = 16;
 
 const u16 = (b, o) => b[o] | (b[o + 1] << 8);
 const fileOf = (group) => (group < 753 ? group * 20 : group * 20 + 5);
@@ -128,6 +130,17 @@ export function* boundlessSprites(rom, species) {
       const pixels = picture(gfx[at]), normal = palette(gfx[at + 18]);
       if (!pixels || !normal) continue;
       yield { id, form, pixels, palette: normal, shiny: palette(gfx[at + 19]) };
+      if (raw === ARCEUS && form === 0 && forms) yield* arceusTypes(gfx, id, pixels, [normal, palette(gfx[at + 19])]);
     }
   }
+}
+
+/** Arceus' types (forms 1–16): his picture with their palettes – only when all 32 are there and are his colours. */
+function* arceusTypes(gfx, id, pixels, own) {
+  const first = fileOf(753) - 2 * ARCEUS_TYPES;
+  const pals = Array.from({ length: 2 * ARCEUS_TYPES }, (_, i) => palette(gfx[first + i]));
+  // (a type's palette changes the plates' colours, not his body and outline: some colours stay his normal or shiny ones)
+  const same = (p, o) => [...Array(16).keys()].filter((i) => p[i * 3] === o[i * 3] && p[i * 3 + 1] === o[i * 3 + 1] && p[i * 3 + 2] === o[i * 3 + 2]).length;
+  if (!own[1] || !pals.every((p, i) => p && same(p, own[i % 2]) >= 4)) return;
+  for (let k = 1; k <= ARCEUS_TYPES; k++) yield { id, form: k, pixels, palette: pals[2 * k - 2], shiny: pals[2 * k - 1] };
 }

@@ -138,7 +138,10 @@ test('real ROM: Boundless Black 2 – every Pokémon\'s sprite, its regional for
     const has = (id, form) => all.some((s) => s.id === id && s.form === form);
     assert.equal(new Set(all.map((s) => s.id)).size, 1025, file);
     for (const [id, form] of [[6, 1], [6, 2], [52, 2], [80, 1], [201, 27], [479, 5], [550, 2], [555, 3], [493, 17], [1024, 2]]) assert.ok(has(id, form), `${id} form ${form}`);
-    assert.ok(!has(493, 1), 'Arceus\' types have no picture of their own');
+    for (let k = 1; k <= 17; k++) assert.ok(has(493, k), `Arceus' type ${k}`);
+    const arceus = (k) => all.find((s) => s.id === 493 && s.form === k);
+    assert.ok(Buffer.from(arceus(10).pixels).equals(Buffer.from(arceus(0).pixels)), 'his types: his own picture …');
+    assert.ok(!Buffer.from(arceus(10).palette).equals(Buffer.from(arceus(0).palette)), '… with a palette of theirs');
     assert.ok(all.every((s) => s.shiny && s.pixels.some(Boolean)), 'a picture and a shiny palette each');
     const x = (id, form) => Buffer.from(all.find((s) => s.id === id && s.form === form).pixels);
     assert.ok(!x(6, 0).equals(x(6, 1)) && !x(6, 1).equals(x(6, 2)), 'Mega Charizard X and Y are their own pictures');

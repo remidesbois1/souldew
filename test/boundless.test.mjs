@@ -330,7 +330,10 @@ function leaderAces(rom) {
   const data = parseNarc(ndsFile(rom, 'a/0/9/1', files));
   const parties = parseNarc(ndsFile(rom, 'a/0/9/2', files));
   const texts = parseNarc(ndsFile(rom, 'a/0/0/2', files)).map((m) => { try { return gen5Messages(m); } catch { return []; } });
-  const names = texts.find((s) => s.length === data.length && s.includes('Cheren') && s.includes('Iris'));
+  const bank = texts.find((s) => s.length === data.length && s.includes('Iris'));
+  // (a French ROM names the leaders its way – the caps go by the English names)
+  const FR = { Tcheren: 'Cheren', Strykna: 'Roxie', Artie: 'Burgh', Inezia: 'Elesa', Bardane: 'Clay', Carolina: 'Skyla', Watson: 'Drayden', Amana: 'Marlon' };
+  const names = bank.map((n) => FR[n] || n);
   const aces = {};
   for (let i = 1; i < data.length; i++) {
     const d = data[i];

@@ -4,7 +4,7 @@
 import { html } from '/vendor/htm-preact.mjs';
 import { useApp, Sprite, Types, Modal, copy } from '../lib/ui.mjs';
 import { t } from '../lib/i18n.mjs';
-import { speciesName, speciesFormName, itemName, moveName, abilityName, natureName, typeLabel } from '../lib/data.mjs';
+import { speciesName, speciesFormName, itemName, itemKeyByName, itemNameByKey, boundlessForm, moveName, abilityName, natureName, typeLabel } from '../lib/data.mjs';
 import { cleanSummary, hiddenPower, natureEffect, evTotal, showdownSet } from '/shared/monstats.mjs';
 import { shownLevel } from './party.mjs';
 
@@ -15,7 +15,9 @@ const gbLabels = () => [t('mon.hp', 'HP'), t('mon.atk', 'Atk'), t('mon.def', 'De
 function heldName(mon, gen, lang) {
   if (!mon.item) return '';
   if (typeof mon.item === 'string') return mon.item;
-  return mon.itemOwn ? mon.itemName || '' : itemName(mon.item, gen, lang);
+  if (!mon.itemOwn) return itemName(mon.item, gen, lang);
+  // a ROM hack's own item: the name its text gives, in another language the same item's name there (when known)
+  return (lang && itemNameByKey(itemKeyByName(mon.itemName), lang)) || mon.itemName || '';
 }
 
 /** The Pokémon as a Showdown set (names in English, as Showdown and the calculators take them). */
@@ -26,6 +28,7 @@ export function damageCalcText(mon, gen) {
     move: (id) => moveName(id, 'en'),
     ability: (s) => s.abilityName || abilityName(s.ability, 'en'),
     nature: (n) => natureName(n, 'en'),
+    form: (m) => boundlessForm(m.species, m.form),
   });
 }
 

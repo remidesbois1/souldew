@@ -4,14 +4,17 @@
 
 ## Unreleased
 
-- **Boundless Black 2 v1.0.8:** choose a randomizer preset in New Nuzlocke or New SoulLink. The randomizer and
+- **Boundless Black 2 (v1.0.8 and v1.1.0):** choose a randomizer preset in New Nuzlocke or New SoulLink. The randomizer and
   tracker both use the game's own National Dex order, including Pokémon added after Black 2. All nine Black 2
   tweaks are available. The Pokédex map follows randomized encounters, and static encounters include Kyurem's
   two fusions and the extra egg choices. The starter selection shows each Pokémon’s actual primary type,
   even when only types are randomized.
 - **Boundless Black 2 shows its own Pokémon:** sprites (shiny too), names, moves and abilities come from the game
-  itself, including its regional forms, Megas, Gigantamax forms and other forms. Picking a Pokémon on the board
-  offers its forms, each with its own types, and a Pokémon in battle shows the form it is in.
+  itself, including its regional forms, Megas, Gigantamax forms, Arceus' types and the forms that only look
+  different, each named as the game names it. Picking a Pokémon on the board offers its forms, each with its own
+  types, stats and abilities – a Mega's own one too – and a Pokémon in battle shows the form it is in. The battle
+  helper knows the moves and abilities of Generations 8 and 9, held items are named in any language of the game, and
+  "Copy for damage calc" writes the forms, moves and items as Showdown names them. Checked with v1.0.8 and v1.1.0.
 
 ## 3.3.2
 

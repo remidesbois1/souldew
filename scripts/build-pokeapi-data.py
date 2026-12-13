@@ -4,7 +4,7 @@ from collections import defaultdict
 CSV = sys.argv[1]
 OUT = sys.argv[2]
 MAX_SPECIES = int(sys.argv[3]) if len(sys.argv) > 3 else 1025
-MAX_MOVE = 742  # Gen 7 (Ultra Sun/Ultra Moon, Let's Go)
+MAX_MOVE = 920  # Generation 9 and Legends: Z-A (Boundless Black 2 uses them up to 919)
 
 def rows(name):
     with open(os.path.join(CSV, name + '.csv'), newline='', encoding='utf-8') as f:

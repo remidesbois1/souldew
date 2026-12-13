@@ -108,7 +108,7 @@ Emulator, tracker, rules, randomizer and sync live in the same place – and the
 
 Playing alone? Nuzlocke › **New Nuzlocke** asks only for your name, the game, the randomizer and the rules.
 
-**Boundless Black 2 v1.0.8** supports all six presets and the nine Black 2 tweaks with its own 1,025 Pokémon. The
+**Boundless Black 2 v1.0.8 and v1.1.0** support all six presets and the nine Black 2 tweaks with its own 1,025 Pokémon. The
 board shows the game's own sprites, names and forms (regional forms, Megas, Gigantamax).
 The Pokédex map follows randomized wild encounters. For a SoulLink, start from identical copies of the hack.
 

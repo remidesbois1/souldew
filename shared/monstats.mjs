@@ -172,10 +172,25 @@ const sdSpecies = (name) => name.replace(/♀$/, '-F').replace(/♂$/, '-M');
 
 const sdType = (k) => (k ? k.charAt(0).toUpperCase() + k.slice(1) : '');
 
+// Boundless Black 2's kinds of forms (shared/live/boundless.mjs) → Showdown's suffix; a form Showdown doesn't tell
+// apart (Vivillon's patterns, Pikachu's caps …) is its species there
+const SD_KINDS = {
+  mega: 'Mega', megaX: 'Mega-X', megaY: 'Mega-Y', megaZ: 'Mega-Z', gmax: 'Gmax', primal: 'Primal', alola: 'Alola', galar: 'Galar',
+  hisui: 'Hisui', paldea: 'Paldea', paldeaBlaze: 'Paldea-Blaze', paldeaAqua: 'Paldea-Aqua', galarZen: 'Galar-Zen', rotomHeat: 'Heat',
+  rotomWash: 'Wash', rotomFrost: 'Frost', rotomFan: 'Fan', rotomMow: 'Mow', origin: 'Origin', sky: 'Sky', therian: 'Therian',
+  kyuremWhite: 'White', kyuremBlack: 'Black', ash: 'Ash', eternal: 'Eternal', complete: 'Complete', unbound: 'Unbound',
+  school: 'School', necrozmaDusk: 'Dusk-Mane', necrozmaDawn: 'Dawn-Wings', necrozmaUltra: 'Ultra', crowned: 'Crowned',
+  calyrexIce: 'Ice', calyrexShadow: 'Shadow', bloodmoon: 'Bloodmoon', hero: 'Hero', terastal: 'Terastal', stellar: 'Stellar',
+  blade: 'Blade', busted: 'Busted', gulping: 'Gulping', gorging: 'Gorging', noice: 'Noice', hangry: 'Hangry', douse: 'Douse',
+  shock: 'Shock', burn: 'Burn', chill: 'Chill',
+};
+const sdOwnSuffix = (own, species) => (own.type ? sdType(own.type) : own.kind === 'paldea' && species === 128 ? 'Paldea-Combat' : SD_KINDS[own.kind] || '');
+
 /**
  * The Pokémon as a Showdown set. `mon`: the run's live party shape (web/lib/run.mjs liveMon: species, nick, level,
  * gender, shiny, form, moves, summary); `gen`: the run's generation; `N`: names in English – { species(id) , item(mon),
- * move(id), ability(summary), nature(n) } → '' when unknown (a line without a name is left out).
+ * move(id), ability(summary), nature(n) } → '' when unknown (a line without a name is left out); optional `form(mon)`:
+ * a ROM hack's own form ({ kind, type? } – Boundless Black 2, whose forms aren't numbered like the official ones) or null.
  */
 export function showdownSet(mon, gen, N) {
   if (!mon?.species) return '';
@@ -184,7 +199,8 @@ export function showdownSet(mon, gen, N) {
   const base = sdSpecies(raw);
   if (!base) return '';
   // (Minior's Meteor Forms are form 0–6 – its core the species' own name; Gen 3: an expanded engine's Megas)
-  const suffix = gen >= 3 && (mon.form || mon.species === 774) ? SD_FORMS[mon.species]?.[mon.form || 0] : '';
+  const own = mon.form ? N.form?.(mon) : null;
+  const suffix = own ? sdOwnSuffix(own, mon.species) : gen >= 3 && (mon.form || mon.species === 774) ? SD_FORMS[mon.species]?.[mon.form || 0] : '';
   const species = suffix ? `${base}-${suffix}` : base;
   const nick = String(mon.nick ?? mon.nickname ?? '').replace(/[()@\n\r]/g, '').trim().slice(0, 18);
   // (the species' own name as the game writes it – "BULBASAUR", "NIDORAN♀" – is no nickname)

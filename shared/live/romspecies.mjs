@@ -307,10 +307,12 @@ export function gen5ItemNames(rom) {
     const files = listNdsFiles(rom);
     const narc = ndsFile(rom, 'a/0/0/2', files);
     if (!narc) return null;
-    const want = ['MASTERBALL', 'ULTRABALL', 'GREATBALL', 'POKEBALL'];
+    // items 1–4 are the Master, Ultra, Great and Poké Balls in every language (English, French "Hyper Ball", German
+    // "Meisterball", Italian "Mega Ball" …): four names ending in "Ball", the first and the last the same everywhere
+    const isBall = (n, i) => nameKey(n).endsWith('BALL') && (i !== 0 || /^(MASTER|MEISTER)BALL$/.test(nameKey(n))) && (i !== 3 || nameKey(n) === 'POKEBALL');
     for (const buf of parseNarc(narc)) {
       const names = gen5Messages(buf);
-      if (names.length <= 639 || !want.every((w, i) => nameKey(names[i + 1]) === w)) continue;
+      if (names.length <= 639 || !names.slice(1, 5).every(isBall)) continue;
       while (names.length && !names[names.length - 1]) names.pop();
       return names.length > 639 ? names : null;
     }
