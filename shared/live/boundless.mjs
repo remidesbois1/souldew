@@ -65,6 +65,7 @@ const SPECIAL = {
 };
 // species whose Megas are named by letter (every other Mega is 'mega')
 const MEGA_LETTERS = { 26: ['megaX', 'megaY'], 359: ['mega', 'megaZ'], 445: ['mega', 'megaZ'], 448: ['mega', 'megaZ'] };
+const BATTLE_ONLY = /^(mega|gmax|primal)/;
 // the Gigantamax forms: species → form numbers
 const GMAX = {
   3: [2], 6: [3], 9: [2], 12: [1], 25: [15], 52: [3], 68: [1], 94: [2], 99: [1], 131: [1], 133: [1], 143: [1], 569: [1],
@@ -163,7 +164,11 @@ export function boundlessInfo(rom, species, opts = {}) {
           else if (bst(s) >= bst(baseStats) + 30) kind = letters ? letters[megas++] ?? null : 'mega';
           else kind = null;
         }
-        out[k] = { kind, stats: s, abilities: abil(b), bridgeId: bridge++ };
+        // A Mega's (Gigantamax, Primal) record repeats its species' abilities: the hack gives it its own one in battle
+        // only (Mega Charizard X: Tough Claws), which the live reader reads there – the record's would be wrong ones.
+        const a = abil(b);
+        const copied = BATTLE_ONLY.test(kind || '') && a.every((v, i) => v === out[0].abilities[i]);
+        out[k] = { kind, stats: s, abilities: copied ? null : a, bridgeId: bridge++ };
       }
     }
     return { names, moves, abilities, moveData, forms };

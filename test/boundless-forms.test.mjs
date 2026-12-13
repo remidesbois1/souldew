@@ -107,6 +107,7 @@ test('Boundless: forms are named by the hack’s own numbering – regional, Meg
   const f = info().forms;
   assert.equal(f[19][1].kind, 'alola');
   assert.deepEqual([f[6][1].kind, f[6][2].kind, f[6][3].kind], ['megaX', 'megaY', 'gmax'], 'Charizard’s 3rd form: its Gigantamax, by number');
+  assert.equal(f[6][1].abilities, null, 'a Mega whose record repeats its species’ abilities has none of its own here');
   assert.deepEqual([f[80][1].kind, f[80][2].kind], ['galar', 'mega'], 'Galar first, the Mega second');
   assert.deepEqual(f[80][2].stats, [95, 75, 180, 130, 80, 30]);
   assert.deepEqual(f[80][2].abilities, [12, 20 | 256, 144], 'a marked record’s high bytes');
