@@ -237,7 +237,7 @@ test('Boundless Black 2: the team reads with its own species, items, moves and a
     pk5({ pid: 0x11111111, species: 710, item: 1100, ability: 65 }),
     pk5({ pid: 0x22222222, species: 25, ability: 280 & 0xff, abilityHigh: 280 >> 8, tag: true }),
     pk5({ pid: 0x33333333, species: 711, ability: 301 & 0xff, abilityHigh: 301 >> 8, tag: true }),
-    pk5({ pid: 0x44444444, species: 712 }),
+    pk5({ pid: 0x44444444, species: 712, ability: 315 & 0xff, abilityHigh: 315 >> 8, tag: true }),
   ];
   const r = readLiveParty(e, memory(mons), TT, {});
   assert.deepEqual(r.party.map((m) => m.species), [906, 25, 650, FAKEMON + 712]);
@@ -246,7 +246,10 @@ test('Boundless Black 2: the team reads with its own species, items, moves and a
   assert.deepEqual(r.party[0].moves, [33, 919], 'Generation 9’s moves; past the hack’s last one: left out');
   assert.equal(r.party[0].summary.ability, 65);
   assert.equal(r.party[1].summary.ability, 280, 'past 255 through the high byte the hack stores at +0x43');
-  assert.equal(r.party[2].summary.ability, undefined, 'past 298 the hack numbers abilities its own way: left out');
+  assert.equal(r.party[2].summary.ability, 301, 'Generation 9’s abilities are the National numbers');
+  assert.equal(r.party[3].summary?.ability, undefined, 'past Aura Guard (314) without the ROM’s ability text: left out');
+  const named = T.withSpecies({ ...sp, boundless: { abilities: Array.from({ length: 414 }, () => 'x') } }, { items: { names: items } });
+  assert.equal(readLiveParty(e, memory(mons), named, {}).party[3].summary.ability, 315, 'the hack’s own ones, named by its text');
   // without the ROM's species (not read yet): a number past 649 is no Pokémon – never a made-up one
   const raw = readLiveParty(e, memory([pk5({ pid: 0x55555555, species: 710 }), pk5({ pid: 0x66666666, species: 25 })]), T, {});
   assert.ok(!raw?.party?.some((m) => m.species === 710));

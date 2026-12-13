@@ -207,9 +207,11 @@ export class LiveTables {
     const t = Object.create(this);
     // a Gen 5 hack with Pokémon past 649 (romspecies.mjs gen5Species – Boundless Black 2): the game's species numbers
     // → National Dex by the ROM's names, its own item names (server/lib/romloc.mjs romData `items`); its moves are the
-    // National numbers already (the hack follows Generation 9's), its abilities up to 298 too (see pkMon)
+    // National numbers already (the hack follows Generation 9's), its abilities up to 314 too (see pkMon)
     if (sp.gen === 5) {
-      t.sp5 = { map: sp.map, fake: sp.unknown && Object.keys(sp.unknown).length ? sp.unknown : null, max: sp.count || sp.map.length - 1, items: own?.items?.names || null, forms: sp.boundless?.forms };
+      t.sp5 = { map: sp.map, fake: sp.unknown && Object.keys(sp.unknown).length ? sp.unknown : null, max: sp.count || sp.map.length - 1, items: own?.items?.names || null, forms: sp.boundless?.forms,
+        // (with the ROM's ability text the hack's own ones past the National list too – Pikachu's caps: Outsider, 408)
+        lastAbility: sp.boundless?.abilities?.length > BOUNDLESS_LAST_ABILITY ? sp.boundless.abilities.length - 1 : BOUNDLESS_LAST_ABILITY };
       return t;
     }
     t.idx3 = sp.map;
@@ -1061,10 +1063,16 @@ function pkMon(raw, gen, T) {
     // the alternate form (+0x40 bits 3–7: Rotom's appliances, Wormadam's cloaks, Shaymin's Sky Forme … – shared/forms.mjs)
     ...(d[0x40] >> 3 ? { form: d[0x40] >> 3 } : {}),
     // nature, ability, IVs, EVs (shared/monstats.mjs)
-    // (a hack's abilities past 255 – summaryPk45 – are the National numbers only up to 298 in Boundless Black 2)
-    summary: summaryPk45(d, gen, S ? { maxAbility: 298 } : {}),
+    // (a hack's abilities past 255 – summaryPk45 – are the National numbers in Boundless Black 2, up to Aura Guard)
+    summary: summaryPk45(d, gen, S ? { maxAbility: S.lastAbility } : {}),
   };
 }
+
+/**
+ * Boundless Black 2's last ability with a National number: its ability text matches the National list up to Aura Guard
+ * (314, Legends: Z-A); after it come a few of the hack's own, named only in its text.
+ */
+const BOUNDLESS_LAST_ABILITY = 314;
 
 function readPartyCore(read, addr, size, gen, T) {
   const head = read(addr, 8);
@@ -2484,7 +2492,7 @@ function battleDS(entry, read, T, state, party) {
     const data = read(addr + 0x130, 6);
     if (!data || !forms[data[5]] || data[5] === (m.form || 0)) return null;
     const ability = u16le(data, 0);
-    return { form: data[5], ...(ability > 0 && ability <= 298 ? { ability } : {}) };
+    return { form: data[5], ...(ability > 0 && ability <= T.sp5.lastAbility ? { ability } : {}) };
   };
   const look = as ? { species: as.species, shiny: as.shiny, ...(as.form ? { form: as.form } : {}), real: { species: foe.species, ...(foe.form ? { form: foe.form } : {}) } }
     : { species: foe.species, shiny: foe.shiny, moves: foe.moves, ...(foe.form ? { form: foe.form } : {}) };

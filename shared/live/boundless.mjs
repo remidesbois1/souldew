@@ -104,7 +104,7 @@ function complete(name, lists, n) {
  * Dex order `species` read from, the 1,086 species names, the personal data and the move table) isn't the one this reads.
  * `species` = gen5Species(rom). `opts.dexNames` = lists of full names by National Dex number (optional).
  * → { names, moves, abilities, moveData, forms } – names by National Dex number; moves and abilities by the game's
- * number (the game's own text, '-----' for unused ones); moveData by move number: { type, power } of the moves with PP
+ * number (the game's own text, '' for unused or unnamed ones); moveData by move number: { type, power, cls } of the moves with PP
  * (the game's type number: Black 2's, Fairy 17), else null; forms[national number][form] = { kind, stats [HP Atk Def
  * SpA SpD Spe], abilities [3 numbers], bridgeId? } – form 0 for every Pokémon, bridgeId on the forms with a record
  * of their own: their index in the randomizer bridge's list (BoundlessDex.all – 1026 for the first one).
@@ -123,8 +123,10 @@ export function boundlessInfo(rom, species, opts = {}) {
     const personal = parseNarc(personalNarc);
     const moveFiles = parseNarc(moveNarc);
     const speciesText = bank(banks, 90);
-    const moves = bank(banks, 403);
-    const abilities = bank(banks, 374);
+    // (an unused or unnamed entry – "-----", "--" – is no name: the app's own one is shown instead, e.g. Embody Aspect)
+    const unnamed = (list) => list?.map((s) => (/^-+$/.test(s.trim()) ? '' : s));
+    const moves = unnamed(bank(banks, 403));
+    const abilities = unnamed(bank(banks, 374));
     if (!speciesText || speciesText.length !== 1086 || !moves || moves.length !== moveFiles.length || moves.length < 600 || !abilities) return null;
     if (personal.length < 1086) return null;
     const lists = opts.dexNames?.filter(Array.isArray) || [];
