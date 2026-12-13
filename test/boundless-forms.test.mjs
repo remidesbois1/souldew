@@ -59,8 +59,8 @@ function rom({ code = 'IMWE' } = {}) {
   personal[1108] = record({ stats: [70, 130, 72, 73, 74, 75] });
   const moveData = Array.from({ length: 702 }, (_, i) => {
     const d = new Uint8Array(36);
-    if (i === 33) d.set([0, 0, 2, 40, 100, 35], 0); // Tackle: Normal, 40, PP 35
-    if (i === 52) d.set([9, 0, 1, 90, 100, 15], 0); // a Fire move
+    if (i === 33) d.set([0, 0, 1, 40, 100, 35], 0); // Tackle: Normal, physical, 40, PP 35
+    if (i === 52) d.set([9, 0, 2, 90, 100, 15], 0); // a special Fire move
     return d;
   });
   return ndsRom({ code, files: { 'a/0/0/2': narc(texts), 'a/0/1/6': narc(personal), 'a/0/2/1': narc(moveData), 'a/0/9/7': narc([[], [], [], order()]) } });
@@ -90,8 +90,8 @@ test('Boundless: moves, abilities and the moves’ type and power by the game’
   const i = info();
   assert.equal(i.moves[1], 'Pound');
   assert.equal(i.abilities[2], 'Drizzle');
-  assert.deepEqual(i.moveData[33], { type: 0, power: 40 });
-  assert.deepEqual(i.moveData[52], { type: 9, power: 90 });
+  assert.deepEqual(i.moveData[33], { type: 0, power: 40, cls: 'physical' });
+  assert.deepEqual(i.moveData[52], { type: 9, power: 90, cls: 'special' });
   assert.equal(i.moveData[1], null, 'no PP: not a move');
 });
 

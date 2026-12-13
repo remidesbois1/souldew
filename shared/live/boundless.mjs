@@ -66,6 +66,8 @@ const SPECIAL = {
 // species whose Megas are named by letter (every other Mega is 'mega')
 const MEGA_LETTERS = { 26: ['megaX', 'megaY'], 359: ['mega', 'megaZ'], 445: ['mega', 'megaZ'], 448: ['mega', 'megaZ'] };
 const BATTLE_ONLY = /^(mega|gmax|primal)/;
+// a move record's byte 2
+const MOVE_CLASSES = ['status', 'physical', 'special'];
 // the Gigantamax forms: species → form numbers
 const GMAX = {
   3: [2], 6: [3], 9: [2], 12: [1], 25: [15], 52: [3], 68: [1], 94: [2], 99: [1], 131: [1], 133: [1], 143: [1], 569: [1],
@@ -134,7 +136,7 @@ export function boundlessInfo(rom, species, opts = {}) {
     const names = ['']; // (index 0: no Pokémon)
     for (let n = 1; n <= COUNT; n++) names[n] = complete(speciesText[raw[n]].trim(), lists, n);
 
-    const moveData = moveFiles.map((d) => (d.length > 5 && d[5] > 0 ? { type: d[0], power: d[3] } : null));
+    const moveData = moveFiles.map((d) => (d.length > 5 && d[5] > 0 ? { type: d[0], power: d[3], cls: MOVE_CLASSES[d[2]] ?? null } : null));
     moveData[0] = null;
 
     const stats = (b) => [b[0], b[1], b[2], b[4], b[5], b[3]];

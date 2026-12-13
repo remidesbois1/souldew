@@ -526,7 +526,10 @@ export function BattlePanel({ battle, mine, gen, game = '', isRun, collapsed = f
   // (noMoves: this game's moves can't be named with confidence – shared/live/features.mjs)
   const movesOf = (list, damaging) => (noMoves || (rt?.own && !rt.moves) ? [] : (list || []).map((id) => {
     const info = moveInfo(moves, id, moveGen);
-    return { id, info: info && rt?.moves?.[id] ? { ...info, type: rt.moves[id], power: rt.movePowers?.[id] ?? info.power } : info };
+    const own = rt?.moves?.[id];
+    // (a move the app's table doesn't know – Boundless Black 2's from Generations 8 and 9: the ROM's own data alone)
+    if (!info && own && rt.moveClasses?.[id]) return { id, info: { type: own, power: rt.movePowers?.[id] ?? 0, cls: rt.moveClasses[id] } };
+    return { id, info: info && own ? { ...info, type: own, power: rt.movePowers?.[id] ?? info.power } : info };
   }).filter((m) => m.info && (!damaging || m.info.power > 0)));
   const foeData = foes.map((f) => ({ f, types: foeTypesOf(f), moves: movesOf(f.moves, true) }));
   // (Play together: no catch rules – only the matchup help)

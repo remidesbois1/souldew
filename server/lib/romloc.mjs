@@ -30,7 +30,7 @@ import { identifyCtr } from '../../shared/ctr.mjs';
 import { ctrZonePlaces } from '../../shared/live/ctrzones.mjs';
 import { musicIndex } from '../../shared/ctr/musicindex.mjs';
 
-const VERSION = 38; // bump when romData() / ctrData() change their result (38: Boundless forms, moves and local sprites)
+const VERSION = 39; // bump when romData() / ctrData() change their result (39: Boundless move classes)
 const memo = new Map(); // ROM id → { result, failedAt? }
 /** A scan that failed is tried again after this long (a file a scanner held, a drive that slept). */
 const RETRY_FAILED_MS = (process.env.NODE_TEST_CONTEXT && Number(process.env.SLS_ROMDATA_RETRY_MS)) || 30000;
@@ -146,6 +146,7 @@ export function romData(u8, sharedDir, { step = () => {}, light = null, cacheDir
       if (types && info.moveData) {
         types.moves = info.moveData.map((m) => m && types.keys[m.type]);
         types.movePowers = info.moveData.map((m) => m?.power ?? null);
+        types.moveClasses = info.moveData.map((m) => m?.cls ?? null);
         delete info.moveData;
       }
       if (cacheDir) {
